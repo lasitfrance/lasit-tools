@@ -1812,11 +1812,15 @@
         <div class="cfg-sub-title">Nuit&eacute;es &amp; h&eacute;bergement</div>
         <div class="cfg-sub-body">
           <div class="field-row" style="padding-top:0;">
-            <div><div class="frl" style="font-size:12px;">Retour quotidien</div><div class="frh">Temps de route aller jusqu'auquel le technicien rentre chez lui chaque soir (aucune nuit, déjeuner seul)</div></div>
+            <div><div class="frl" style="font-size:12px;">Retour quotidien</div><div class="frh">Mission de plusieurs jours : jusqu'à ce temps de route, le technicien rentre dormir chez lui chaque soir</div></div>
             <div class="frr"><input type="number" class="inline-num" id="cfg-h-quotidien" value="1" min="0" max="5" step="0.25" oninput="saveConfig()"><span class="fru">h aller</span></div>
           </div>
           <div class="field-row">
-            <div><div class="frl" style="font-size:12px;">Retour le soir du dernier jour</div><div class="frh">Au-delà de 1 h : arrivée la veille. Jusqu'à cette durée, retour le soir même (dîner sur la route) ; au-delà, nuit sur place</div></div>
+            <div><div class="frl" style="font-size:12px;">Arrivée la veille</div><div class="frh">Au-delà de ce temps de route, le technicien arrive la veille au soir (et dîne sur la route au retour) ; en dessous, il part le matin même</div></div>
+            <div class="frr"><input type="number" class="inline-num" id="cfg-h-veille" value="2" min="0.5" max="10" step="0.25" oninput="saveConfig()"><span class="fru">h aller</span></div>
+          </div>
+          <div class="field-row">
+            <div><div class="frl" style="font-size:12px;">Retour le soir du dernier jour</div><div class="frh">Jusqu'à cette durée, retour le soir même après le dernier jour ; au-delà, nuit sur place et retour le lendemain</div></div>
             <div class="frr"><input type="number" class="inline-num" id="cfg-h-retour" value="4" min="1" max="10" step="0.25" oninput="saveConfig()"><span class="fru">h aller</span></div>
           </div>
           <div class="field-row">
@@ -2411,6 +2415,7 @@ function loadConfig() {
   const set = (id, val) => { if ($(id)) $(id).value = val; };
   set('cfg-prix-carb',         cfg.prixCarb);
   if($('cfg-h-quotidien')) $('cfg-h-quotidien').value = (cfg.hQuotidien==null ? 1 : cfg.hQuotidien);
+  if($('cfg-h-veille')) $('cfg-h-veille').value = (cfg.hVeille==null ? 2 : cfg.hVeille);
   if($('cfg-h-retour')) $('cfg-h-retour').value = (cfg.hRetour==null ? 4 : cfg.hRetour);
   set('cfg-hotel',             cfg.hotel);
   if($('cfg-maj-mes')) $('cfg-maj-mes').value = (cfg.majMes==null ? 25 : cfg.majMes);
@@ -2558,6 +2563,7 @@ function getDefaultConfig() {
     appPassword: 'Solferino5!',
     prixCarb: 2,
     hQuotidien: 1,
+    hVeille: 2,
     hRetour: 4,
     hotel: 95,
     majMes: 25,
@@ -2596,6 +2602,7 @@ function saveConfig() {
     appPassword:      $('cfg-app-password') ? $('cfg-app-password').value || APP_PASSWORD_DEFAULT : APP_PASSWORD_DEFAULT,
     prixCarb:         vn('cfg-prix-carb'),
     hQuotidien:       $('cfg-h-quotidien') ? (parseFloat($('cfg-h-quotidien').value)||0) : (getCfg().hQuotidien ?? 1),
+    hVeille:          $('cfg-h-veille') ? (parseFloat($('cfg-h-veille').value)||0) : (getCfg().hVeille ?? 2),
     hRetour:          $('cfg-h-retour') ? (parseFloat($('cfg-h-retour').value)||0) : (getCfg().hRetour ?? 4),
     hotel:            vn('cfg-hotel'),
     majMes:           $('cfg-maj-mes') ? vn('cfg-maj-mes') : (getCfg().majMes==null ? 25 : getCfg().majMes),
@@ -3510,6 +3517,7 @@ function resetSynthese(ns) {
 
 function getSeuilTrajet() { return 200; } // (ancien seuil km — n'est plus utilisé pour les nuitées)
 function getHQuotidien() { var v = $('cfg-h-quotidien') ? parseFloat($('cfg-h-quotidien').value) : getCfg().hQuotidien; return isFinite(v) ? v : 1; }
+function getHVeille()    { var v = $('cfg-h-veille')    ? parseFloat($('cfg-h-veille').value)    : getCfg().hVeille;    return isFinite(v) ? v : 2; }
 function getHRetour()    { var v = $('cfg-h-retour')    ? parseFloat($('cfg-h-retour').value)    : getCfg().hRetour;    return isFinite(v) ? v : 4; }
 // Temps de route ALLER (h) : durée réelle de l'itinéraire si calculée, sinon estimation à vitesse moyenne
 function tempsAller(ns, dist) {
@@ -3521,8 +3529,10 @@ function planDeplacement(dist, duree, ns) {
   var T = tempsAller(ns, dist), J = Math.max(1, Math.ceil(duree - 1e-9)), demi = duree > 0 && duree <= 0.5 + 1e-9;
   var p = { T:T, jours:J, quotidien:false, veille:0, entre:0, apres:0, demi:demi };
   if (!(dist > 0) || T <= getHQuotidien()) { p.quotidien = true; return p; }
+  p.routeSoir = T > getHVeille();                                    // retour tardif : dîner sur la route
   if (demi) { p.veille = T > getHRetour() ? 1 : 0; return p; }      // demi-journée : pas de veille jusqu'au seuil de retour
-  p.veille = 1; p.entre = J - 1; p.apres = T > getHRetour() ? 1 : 0;
+  p.veille = T > getHVeille() ? 1 : 0;                               // arrivée la veille seulement au-delà du seuil
+  p.entre = J - 1; p.apres = T > getHRetour() ? 1 : 0;
   return p;
 }
 
@@ -3570,7 +3580,8 @@ function nuitsExplication(dist, duree, ns) {
   if (p.veille) parts.push('veille');
   if (p.entre) parts.push(p.entre + ' entre les jours');
   if (p.apres) parts.push('dernier soir');
-  return (parts.length ? parts.join(' + ') : 'aucune nuit') + (p.apres || p.demi ? '' : ', retour le soir') + ' (' + t + ')';
+  if (!parts.length) return 'Aucune nuitée — aller-retour dans la journée (' + t + ')';
+  return (p.veille ? '' : 'départ le matin, ') + parts.join(' + ') + (p.apres || p.demi ? '' : ', retour le soir') + ' (' + t + ')';
 }
 
 // ══════════════════════════════════════════════
@@ -3584,15 +3595,16 @@ function calcRepas(dist, duree, nuits, ns) {
     // Retour chaque soir : déjeuner seul par jour d'intervention
     for (let i=0; i<p.jours; i++) days.push({ repas:[{p:dej}] });
   } else if (p.demi && !p.veille) {
-    // Demi-journée sans nuit : déjeuner + dîner sur la route
-    days.push({ repas:[{p:dej},{p:din}] });
+    // Demi-journée sans nuit : déjeuner (+ dîner sur la route si long trajet)
+    days.push({ repas: p.routeSoir ? [{p:dej},{p:din}] : [{p:dej}] });
   } else {
     if (p.veille) days.push({ repas:[{p:din}] });                    // dîner la veille
     for (let i=0; i<p.jours; i++) {
       const r = [];
       if (p.veille || i > 0) r.push({p:pdj});                         // nuit à l'hôtel avant ce jour
       r.push({p:dej});
-      r.push({p:din});                                                 // dîner : entre les jours, sur la route ou à l'hôtel le dernier soir
+      const dernier = i === p.jours - 1;
+      if (!dernier || p.apres || p.routeSoir) r.push({p:din});        // dîner : entre les jours, à l'hôtel le dernier soir ou sur la route
       days.push({ repas:r });
     }
     if (p.apres) days.push({ repas:[{p:pdj},{p:dej}] });             // lendemain : retour
