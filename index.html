@@ -1689,6 +1689,15 @@
   .dhl-choose button span { font-size:34px; }
   .dhl-choose button b { font-size:17px; color:var(--text); }
   .dhl-choose button i { font-style:normal; font-size:12px; color:var(--text2); }
+  .dhl-auto { display:flex; align-items:center; gap:8px; border:1.5px dashed var(--dhl-br); background:var(--dhl-bg); border-radius:var(--radius); padding:6px 8px 6px 12px; margin-bottom:12px; }
+  .dhl-auto.over { border-color:var(--dhl); }
+  .dhl-auto .ico { font-size:16px; }
+  .dhl-auto textarea { flex:1; border:none; background:transparent; resize:none; outline:none; font:13px 'Syne',sans-serif; color:var(--text); height:22px; line-height:22px; overflow:hidden; }
+  .dhl-auto textarea::placeholder { color:var(--text2); }
+  .dhl-auto-btn { flex-shrink:0; background:var(--bg2); border:1px solid var(--border2); border-radius:6px; padding:5px 10px; font:600 12px 'Syne',sans-serif; color:var(--text2); cursor:pointer; }
+  .dhl-auto-btn:hover { border-color:var(--dhl); color:var(--dhl); }
+  .dhl-auto-st { flex-shrink:0; font:12px 'DM Mono',monospace; color:var(--text2); max-width:340px; }
+  .dhl-auto-st.ok { color:#15803D; } .dhl-auto-st.err { color:var(--red); }
   .dhl-sendrow { display:flex; align-items:center; justify-content:flex-end; gap:12px; }
   .dhl-sendrow .dhl-miss { flex:1; }
   .dhl-sendrow .dhl-miss.ok { background:#F0FDF4; color:#15803D; }
@@ -1719,6 +1728,13 @@
     </div>
     <div id="dhl-form" style="display:none;">
     <div class="dhl-card" id="dhl-bloc-client">
+      <div class="dhl-auto" id="dhl-auto" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="dhlDrop(event)">
+        <span class="ico">✨</span>
+        <textarea id="dhl-paste" rows="1" placeholder="Collez ici une signature email (texte ou capture) : les champs se remplissent seuls" onpaste="dhlPaste(event)"></textarea>
+        <input type="file" id="dhl-img" accept="image/*" style="display:none;" onchange="if(this.files[0]) dhlOcr(this.files[0]); this.value='';">
+        <button type="button" class="dhl-auto-btn" onclick="$('dhl-img').click()" title="Choisir une capture d'écran">📷 Image</button>
+        <span class="dhl-auto-st" id="dhl-auto-st"></span>
+      </div>
       <h3>Coordonnées du client</h3>
       <div class="dhl-grid">
         <div class="dhl-f s2"><label>Société</label><input id="dhl-societe" oninput="dhlSocieteInput()"></div>
@@ -6774,6 +6790,7 @@ function dhlSocieteInput(){
 }
 function dhlRefInput(){ dhlRefManual = !!$('dhl-ref').value.trim(); dhlUpdate(); }
 function dhlChoose(){
+  if ($('dhl-auto-st')) dhlAutoStatus('');
   dhlType=null; $('dhl-choose').style.display=''; $('dhl-form').style.display='none'; $('dhl-type-head').style.display='none';
 }
 function openDhl(){
@@ -6889,6 +6906,182 @@ function dhlSend(){
 function dhlCopyFallback(txt, cb){
   try { var t=document.createElement('textarea'); t.value=txt; t.style.position='fixed'; t.style.opacity='0'; document.body.appendChild(t); t.select(); document.execCommand('copy'); document.body.removeChild(t); cb&&cb(); }
   catch(e){ echToast('Copie impossible — sélectionnez la ligne manuellement'); }
+}
+
+// ── Remplissage automatique depuis une signature email (texte ou capture) ──
+// Analyse d'une signature email -> champs d'expédition
+var SIG_PAYS = { // libellés possibles -> pays UE (FR)
+  'allemagne':'Allemagne','germany':'Allemagne','deutschland':'Allemagne','autriche':'Autriche','austria':'Autriche','österreich':'Autriche','osterreich':'Autriche',
+  'belgique':'Belgique','belgium':'Belgique','belgië':'Belgique','belgie':'Belgique','bulgarie':'Bulgarie','bulgaria':'Bulgarie','chypre':'Chypre','cyprus':'Chypre',
+  'croatie':'Croatie','croatia':'Croatie','hrvatska':'Croatie','danemark':'Danemark','denmark':'Danemark','danmark':'Danemark','espagne':'Espagne','spain':'Espagne','españa':'Espagne','espana':'Espagne',
+  'estonie':'Estonie','estonia':'Estonie','finlande':'Finlande','finland':'Finlande','suomi':'Finlande','france':'France','grèce':'Grèce','grece':'Grèce','greece':'Grèce',
+  'hongrie':'Hongrie','hungary':'Hongrie','magyarország':'Hongrie','irlande':'Irlande','ireland':'Irlande','italie':'Italie','italy':'Italie','italia':'Italie',
+  'lettonie':'Lettonie','latvia':'Lettonie','lituanie':'Lituanie','lithuania':'Lituanie','luxembourg':'Luxembourg','malte':'Malte','malta':'Malte',
+  'pays-bas':'Pays-Bas','netherlands':'Pays-Bas','nederland':'Pays-Bas','the netherlands':'Pays-Bas','holland':'Pays-Bas','pologne':'Pologne','poland':'Pologne','polska':'Pologne',
+  'portugal':'Portugal','république tchèque':'République tchèque','czech republic':'République tchèque','czechia':'République tchèque','roumanie':'Roumanie','romania':'Roumanie',
+  'slovaquie':'Slovaquie','slovakia':'Slovaquie','slovénie':'Slovénie','slovenia':'Slovénie','suède':'Suède','sweden':'Suède','sverige':'Suède'
+};
+var SIG_INDICATIF = { '49':'Allemagne','43':'Autriche','32':'Belgique','359':'Bulgarie','357':'Chypre','385':'Croatie','45':'Danemark','34':'Espagne','372':'Estonie','358':'Finlande','33':'France','30':'Grèce','36':'Hongrie','353':'Irlande','39':'Italie','371':'Lettonie','370':'Lituanie','352':'Luxembourg','356':'Malte','31':'Pays-Bas','48':'Pologne','351':'Portugal','420':'République tchèque','40':'Roumanie','421':'Slovaquie','386':'Slovénie','46':'Suède' };
+var SIG_CODE_PAYS = { 'D':'Allemagne','DE':'Allemagne','A':'Autriche','AT':'Autriche','B':'Belgique','BE':'Belgique','F':'France','FR':'France','I':'Italie','IT':'Italie','E':'Espagne','ES':'Espagne','NL':'Pays-Bas','L':'Luxembourg','LU':'Luxembourg','CH':null,'P':'Portugal','PT':'Portugal','PL':'Pologne','DK':'Danemark','S':'Suède','SE':'Suède','FI':'Finlande','CZ':'République tchèque','SK':'Slovaquie','SI':'Slovénie','HR':'Croatie','HU':'Hongrie','RO':'Roumanie','BG':'Bulgarie','IE':'Irlande','GR':'Grèce' };
+var SIG_INDIC_PAYS = {}; Object.keys(SIG_INDICATIF).forEach(function(k){ SIG_INDIC_PAYS[SIG_INDICATIF[k]]=k; });
+
+function sigNorm(t){ return String(t||'').replace(/\r/g,'').replace(/[  ]/g,' ').replace(/[ \t]+/g,' '); }
+function sigLines(t){ return sigNorm(t).split(/\n|\s[|•·]\s|\s[lI]\s(?=[A-ZÀ-Þ])/).map(function(l){ return l.replace(/^[\s|•·\-–—>*_]+|[\s|•·\-–—*_]+$/g,'').trim(); }).filter(Boolean); }
+
+function sigParse(text){
+  var res = {}, lines = sigLines(text), all = sigNorm(text);
+  var SALUT = /^(cordialement|bien (à|a) (vous|toi)|bien cordialement|sinc[eè]res salutations|salutations|merci|best regards|kind regards|regards|mit freundlichen gr(ü|u)(ß|ss)en|freundliche gr(ü|u)(ß|ss)e|distinti saluti|cordiali saluti|saludos|atentamente|met vriendelijke groet|--+)\b/i;
+  var JOB = /\b(responsable|directeur|directrice|director|manager|managing|gérant|gerant|ingénieur|ingenieur|engineer|technicien|technician|acheteur|acheteuse|buyer|achats|purchasing|purchase|einkauf|leiter|leiterin|geschäftsführer|geschaftsfuhrer|assistant|assistante|chef|head|ceo|cto|coo|cfo|président|president|commercial|sales|ventes|service|department|département|qualité|quality|production|logistique|logistics|projet|project|méthodes|methodes|maintenance|r&d|bureau|office|ufficio|responsabile|jefe|compras)\b/i;
+  var LEGAL = /\b(sas|sasu|sarl|eurl|sa|sca|snc|gmbh|ag|kg|ohg|gmbh & co\.? kg|s\.?p\.?a\.?|s\.?r\.?l\.?|s\.?l\.?|s\.?a\.?u?|ltd|limited|plc|inc|corp|llc|b\.?v\.?|n\.?v\.?|a\/s|ab|oy|sp\.? z o\.?o\.?|s\.?r\.?o\.?|kft|group|groupe|industries|industrie)\b\.?/i;
+  var STREET = /\b(rue|avenue|av\.|bd|boulevard|chemin|ch\.|allée|allee|route|rte|impasse|place|pl\.|quai|cours|voie|parc|zone|za|zi|zac|z\.?i\.?|lieu[- ]dit|lotissement|chaussée|square|straße|strasse|str\.|weg|allee|platz|ring|gasse|via|viale|piazza|corso|calle|avenida|carrer|plaza|rua|straat|laan|plein|ul\.|ulica)\b/i;
+  var SKIP = /(https?:\/\/|www\.|@|^tel|^t[ée]l|^phone|^mobile|^mob|^portable|^fax|^gsm|^cell|^p:|^m:|^t:|^f:|linkedin|confidential|confidentiel|disclaimer|this e-?mail|ce message|avis de confidentialit|siret|siren|tva|vat|ust-?id|rcs|capital)/i;
+
+  // Email (hors LASIT)
+  var emails = (all.match(/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g)||[]).filter(function(e){ return !/@lasit/i.test(e); });
+  if (emails.length) res.email = emails[0].replace(/\.$/,'');
+
+  // Code postal + ville (avec préfixe pays éventuel)
+  var cpLineIdx = -1;
+  for (var i=0;i<lines.length;i++){
+    var l = lines[i];
+    if (/^(t[ée]l|tel|phone|mob|portable|fax|gsm|cell|[tmf][:.]\s)/i.test(l) || /@|www\.|https?:/i.test(l)) continue;
+    var m = l.match(/(^|[\s,])(?:([A-Z]{1,2})\s?[-–]\s?)?(\d{4}\s?[A-Z]{2}(?=[\s,]|$)|\d{5}|\d{4}|\d{2}-\d{3}|\d{3}\s\d{2})(?=\s+[A-Za-zÀ-ÿ])/);
+    if (!m) continue;
+    var before = l.slice(0, m.index + m[1].length);
+    if (/\+\s?\d*$|\d[\s.]$/.test(before.trim().slice(-3)) && /\d/.test(before.trim().slice(-1))) continue;
+    var rest = l.slice(m.index + m[0].length).trim();
+    var bits = rest.split(/\s*\(|\s*,\s*|\s+[-–]\s+/);
+    var ville = (bits[0]||'').replace(/\s+(cedex|cédex)(\s*\d+)?$/i,'').trim();
+    if (!ville || /^(tel|tél|fax|phone|mobile)/i.test(ville)) continue;
+    res.cp = m[3].replace(/\s+/g, /^\d{4}\s?[A-Z]{2}$/.test(m[3]) ? ' ' : '').replace(/^(\d{4})([A-Z]{2})$/,'$1 $2');
+    res.ville = ville; cpLineIdx = i;
+    if (m[2] && SIG_CODE_PAYS[m[2].toUpperCase()]) res.pays = SIG_CODE_PAYS[m[2].toUpperCase()];
+    bits.slice(1).forEach(function(b){ var bb=b.replace(/\)$/,'').trim().toLowerCase(); if (SIG_PAYS[bb]) res.pays = SIG_PAYS[bb]; });
+    var avant = before.replace(/[,\s\-–]+$/,'').trim();
+    if (avant && (STREET.test(avant) || /\d/.test(avant))) res.adresse = avant;
+    else if (i>0 && !SKIP.test(lines[i-1]) && (STREET.test(lines[i-1]) || /^\d+[\s,]/.test(lines[i-1]) || /\d+\s*$/.test(lines[i-1]))) res.adresse = lines[i-1];
+    break;
+  }
+  // Pays écrit en toutes lettres
+  if (!res.pays) {
+    for (var k=0;k<lines.length;k++){ var lw=lines[k].toLowerCase().replace(/[.,]$/,'').trim(); if (SIG_PAYS[lw]) { res.pays=SIG_PAYS[lw]; break; } }
+    if (!res.pays) { var low=all.toLowerCase(); Object.keys(SIG_PAYS).some(function(n){ if (n.length>4 && new RegExp('(^|[\\s,(])'+n.replace(/[-.]/g,'\\$&')+'($|[\\s,).])','i').test(low)) { res.pays=SIG_PAYS[n]; return true; } return false; }); }
+  }
+  // Téléphone : préférer fixe/standard puis mobile ; normaliser en international
+  var tels=[];
+  lines.forEach(function(l){
+    var mm = l.match(/(\+|00)?\s?\(?\d[\d\s().\/\-]{7,}\d/g); if(!mm) return;
+    mm.forEach(function(t){ var digits=t.replace(/[^\d+]/g,''); if (digits.replace(/\D/g,'').length<9 || digits.replace(/\D/g,'').length>15) return;
+      if (/siret|siren|tva|vat|rcs|capital|iban|bic/i.test(l)) return;
+      tels.push({ raw:t.trim(), mobile:/mob|port|gsm|cell|handy|^m[:.]/i.test(l), fax:/fax|^f[:.]/i.test(l) }); });
+  });
+  tels = tels.filter(function(t){ return !t.fax; });
+  if (tels.length) {
+    var t = tels[0].raw;
+    var intl = sigTelIntl(t, res.pays);
+    if (intl) { res.tel = intl.tel; if (!res.pays && intl.pays) res.pays = intl.pays; }
+  }
+  // Société : ligne avec forme juridique, sinon domaine de l'email
+  for (var s=0;s<lines.length;s++){ var L=lines[s]; if (SKIP.test(L) || SALUT.test(L) || s===cpLineIdx) continue; if (LEGAL.test(L) && L.length<70 && !STREET.test(L)) { res.societe = L.replace(/\s*[|–—-]\s*.*$/,'').trim() || L; break; } }
+  // Société sans forme juridique : ligne qui reprend les mots du domaine de l'email
+  if (!res.societe && res.email) {
+    var sans=function(x){ return x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); };
+    var toks=res.email.split('@')[1].split('.').slice(0,-1).join('-').split(/[-_]/).filter(function(x){ return x.length>=3 && !/^(mail|www|groupe|group)$/.test(x); });
+    if (toks.length) for (var q=0;q<lines.length;q++){ var Q=lines[q]; if (SKIP.test(Q) || q===cpLineIdx || /@/.test(Q)) continue; var nq=sans(Q).replace(/[^a-z0-9]/g,''); if (Q.length<60 && toks.every(function(x){ return nq.indexOf(sans(x))>=0; })) { res.societe=Q; break; } }
+  }
+  if (!res.societe && res.email) { var dom=res.email.split('@')[1].split('.'); var base=dom.length>2 && dom[0]==='mail' ? dom[1] : dom[0]; if (!/^(gmail|yahoo|hotmail|outlook|orange|free|wanadoo|laposte|sfr|live|icloud|gmx|web|t-online)$/i.test(base)) res.societeDevine = base.toUpperCase(); }
+  // Contact : première ligne qui ressemble à "Prénom Nom"
+  for (var c=0;c<lines.length;c++){ var C=lines[c].replace(/[,.]$/,'');
+    if (SALUT.test(C) || SKIP.test(C) || JOB.test(C) || LEGAL.test(C) || STREET.test(C) || /\d/.test(C) || c===cpLineIdx) continue;
+    var w=C.split(/\s+/); if (w.length<2 || w.length>4) continue;
+    if (!w.every(function(x,ix){ return /^[A-ZÀ-Þ][A-Za-zÀ-ÿ'’\-.]*$/.test(x) || (ix>0 && /^(de|du|des|la|le|van|von|der|den|di|da|del|della|dos|das|y|e)$/.test(x)); })) continue;
+    if (!/^[A-ZÀ-Þ]/.test(w[w.length-1])) continue;
+    var lw2=C.toLowerCase(); if (SIG_PAYS[lw2]) continue; if (res.ville && lw2===res.ville.toLowerCase()) continue;
+    res.contact = C; break; }
+  if (!res.societe && res.societeDevine) res.societe = res.societeDevine; delete res.societeDevine;
+  return res;
+}
+function sigTelIntl(t, pays){
+  var raw=t.replace(/\(0\)/g,' ').replace(/[().\/\-]/g,' ').replace(/\s+/g,' ').trim();
+  if (/^00/.test(raw)) raw='+'+raw.slice(2).trim();
+  var compact=raw.replace(/\s/g,'');
+  if (compact[0]==='+') {
+    var d=compact.slice(1);
+    var code=['420','421','359','357','385','372','358','353','371','370','352','356','351','386'].find(function(c){return d.indexOf(c)===0;}) || ['49','43','32','45','34','33','30','36','39','31','48','40','46'].find(function(c){return d.indexOf(c)===0;});
+    var tel=raw;
+    if (code && raw.replace(/\s/g,'').indexOf('+'+code)===0 && !new RegExp('^\\+'+code+'\\s').test(raw)) { // forcer un espace après l'indicatif
+      var n=0, out='+'; for (var k=1;k<raw.length;k++){ out+=raw[k]; if (/\d/.test(raw[k])) n++; if (n===code.length){ out+=' '+raw.slice(k+1).trim(); break; } } tel=out.replace(/\s+/g,' ');
+    }
+    return { tel: tel, pays: code ? SIG_INDICATIF[code] : null };
+  }
+  if (compact[0]==='0') { var p = pays || 'France'; var ind = SIG_INDIC_PAYS[p]; if (!ind) return null;
+    var nat = (p==='Italie') ? raw : raw.replace(/^0\s?/,'');
+    return { tel:'+'+ind+' '+nat, pays:null }; }
+  return null;
+}
+
+function dhlAutoStatus(t, cls){ var el=$('dhl-auto-st'); if(!el) return; el.textContent=t||''; el.className='dhl-auto-st'+(cls?' '+cls:''); }
+function dhlApplySig(text){
+  var r = sigParse(text), n=0;
+  var map = { societe:'dhl-societe', contact:'dhl-contact', tel:'dhl-tel', adresse:'dhl-adresse', cp:'dhl-cp', ville:'dhl-ville', email:'dhl-email' };
+  Object.keys(map).forEach(function(k){ if (r[k]) { $(map[k]).value = dhlClean(r[k]); n++; } });
+  if (r.pays && DHL_PAYS_UE.indexOf(r.pays)>=0) { $('dhl-pays').value = r.pays; n++; }
+  if (r.societe && !dhlRefManual) $('dhl-ref').value = dhlClean(r.societe).slice(0,30);
+  dhlUpdate();
+  if (n) dhlAutoStatus('✓ '+n+' champ'+(n>1?'s':'')+' rempli'+(n>1?'s':'')+' — vérifiez', 'ok');
+  else dhlAutoStatus('Aucune information reconnue', 'err');
+  return n;
+}
+function dhlPaste(e){
+  var cd = e.clipboardData || window.clipboardData; if (!cd) return;
+  var items = cd.items || [];
+  for (var i=0;i<items.length;i++){ if (items[i].type && items[i].type.indexOf('image')===0) { e.preventDefault(); dhlOcr(items[i].getAsFile()); return; } }
+  var txt = cd.getData('text/plain') || cd.getData('text');
+  if (txt) { e.preventDefault(); $('dhl-paste').value=''; dhlApplySig(txt); }
+}
+function dhlDrop(e){
+  e.preventDefault(); $('dhl-auto').classList.remove('over');
+  var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f && f.type.indexOf('image')===0) { dhlOcr(f); return; }
+  var txt = e.dataTransfer && e.dataTransfer.getData('text/plain'); if (txt) dhlApplySig(txt);
+}
+var _tessLoading = null;
+function dhlLoadTesseract(){
+  if (window.Tesseract) return Promise.resolve();
+  if (_tessLoading) return _tessLoading;
+  _tessLoading = new Promise(function(ok, ko){
+    var sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+    sc.onload=function(){ ok(); }; sc.onerror=function(){ _tessLoading=null; ko(new Error('chargement du module de lecture impossible')); };
+    document.head.appendChild(sc);
+  });
+  return _tessLoading;
+}
+// Agrandit et passe en niveaux de gris : améliore la lecture des petites signatures
+function dhlPrepImage(file){
+  return new Promise(function(ok){
+    var img=new Image(), url=URL.createObjectURL(file);
+    img.onload=function(){
+      var k = img.width < 1600 ? Math.min(3, 1600/img.width) : 1;
+      var c=document.createElement('canvas'); c.width=Math.round(img.width*k); c.height=Math.round(img.height*k);
+      var g=c.getContext('2d'); g.imageSmoothingQuality='high'; g.drawImage(img,0,0,c.width,c.height);
+      try { var d=g.getImageData(0,0,c.width,c.height), p=d.data; for (var i=0;i<p.length;i+=4){ var y=0.299*p[i]+0.587*p[i+1]+0.114*p[i+2]; p[i]=p[i+1]=p[i+2]=y; } g.putImageData(d,0,0); } catch(e){}
+      URL.revokeObjectURL(url); ok(c);
+    };
+    img.onerror=function(){ URL.revokeObjectURL(url); ok(file); };
+    img.src=url;
+  });
+}
+function dhlOcr(file){
+  if (!file) return;
+  dhlAutoStatus('⏳ Chargement du module de lecture…');
+  dhlLoadTesseract().then(function(){ return dhlPrepImage(file); }).then(function(src){
+    dhlAutoStatus('⏳ Lecture de l\'image… 0 %');
+    return Tesseract.recognize(src, 'fra+eng', { logger:function(m){ if (m.status==='recognizing text') dhlAutoStatus('⏳ Lecture de l\'image… '+Math.round((m.progress||0)*100)+' %'); } });
+  }).then(function(res){
+    var txt = res && res.data ? res.data.text : '';
+    if (!txt || !txt.trim()) { dhlAutoStatus('Aucun texte lu dans l\'image', 'err'); return; }
+    dhlApplySig(txt);
+  }).catch(function(e){ dhlAutoStatus('✕ Lecture impossible : '+(e && e.message || e), 'err'); console.error('[OCR]', e); });
 }
 
 
