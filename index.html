@@ -1679,6 +1679,11 @@
   .dhl-res { padding:10px 14px !important; }
   .dhl-main .dhl-line { padding:8px 10px; gap:8px; }
   .dhl-main .dhl-line code { font-size:12px; }
+  .dhl-sendrow { display:flex; align-items:center; gap:12px; }
+  .dhl-sendrow .dhl-miss { flex:1; }
+  .dhl-sendrow .dhl-miss.ok { background:#F0FDF4; color:#15803D; }
+  #dhl-send { padding:11px 22px; font-size:14px; }
+  #dhl-send:disabled { background:#CBD5E1; color:#64748B; opacity:1; cursor:not-allowed; }
   .dhl-copy2 { background:var(--bg2) !important; color:var(--text2) !important; border:1px solid var(--border2) !important; }
   #dhl-ref-n { margin-left:4px; }
   @media(max-width:900px){ .dhl-main .dhl-grid { grid-template-columns:1fr 1fr; } .dhl-f.s3 { grid-column:span 2; } .dhl-main .dhl-line { flex-wrap:wrap; } }
@@ -1717,15 +1722,11 @@
       </div>
     </div>
     <div class="dhl-card dhl-res">
-      <div id="dhl-miss" class="dhl-miss"></div>
-      <div id="dhl-out" style="display:none;">
-        <table class="dhl-prev" id="dhl-prev" style="display:none;"></table>
-        <div class="dhl-line"><code id="dhl-str"></code>
-          <button class="dhl-copy dhl-copy2" id="dhl-copy" onclick="dhlCopy()">📋 Copier</button>
-          <button class="dhl-copy" id="dhl-send" onclick="dhlSend()">✉ Envoyer la demande</button>
-        </div>
-        <div class="dhl-who" id="dhl-who" style="display:none;"></div>
+      <div class="dhl-sendrow">
+        <div id="dhl-miss" class="dhl-miss"></div>
+        <button class="dhl-copy" id="dhl-send" onclick="dhlSend()" disabled>✉ Envoyer la demande</button>
       </div>
+      <div id="dhl-out" style="display:none;"><table id="dhl-prev"></table><code id="dhl-str"></code><div id="dhl-who"></div></div>
     </div>
   </main>
 </div>
@@ -6788,9 +6789,10 @@ function dhlUpdate(){
   if ($('dhl-ref-n')) $('dhl-ref-n').textContent = ref.length ? '· '+ref.length+'/30' : '';
   var dimStr = dims.join('x');
   var ok = !miss.length;
-  $('dhl-miss').style.display = ok ? 'none' : 'block';
-  $('dhl-out').style.display  = ok ? 'block' : 'none';
-  if (!ok) { $('dhl-miss').innerHTML = '<b>À compléter :</b> ' + miss.map(cbAttr).join(' · '); window._dhlStr=''; return; }
+  $('dhl-send').disabled = !ok;
+  $('dhl-miss').classList.toggle('ok', ok);
+  if (!ok) { $('dhl-miss').innerHTML = '<b>À compléter :</b> ' + miss.map(cbAttr).join(' · '); window._dhlStr=''; window._dhlInfo=null; return; }
+  $('dhl-miss').innerHTML = '✓ Tout est rempli — vous pouvez envoyer la demande';
   var parts, rows;
   if (dhlType==='CLIENT') {
     parts=['CLIENT', f.societe, f.contact, f.adresse, f.cp, f.ville, f.pays, f.tel, f.email, poidsRaw, dimStr, ref, dem];
@@ -6829,7 +6831,7 @@ function dhlSend(){
       dhlUpdate();
     })
     .catch(function(err){ var m=(err&&(err.text||err.message))||('statut '+(err&&err.status)); echToast('✕ Échec de l\'envoi : '+m, 5000); console.error('[EmailJS] exp', err); })
-    .finally(function(){ btn.disabled=false; btn.textContent='✉ Envoyer la demande'; });
+    .finally(function(){ btn.textContent='✉ Envoyer la demande'; dhlUpdate(); });
 }
 function dhlCopyFallback(txt, cb){
   try { var t=document.createElement('textarea'); t.value=txt; t.style.position='fixed'; t.style.opacity='0'; document.body.appendChild(t); t.select(); document.execCommand('copy'); document.body.removeChild(t); cb&&cb(); }
