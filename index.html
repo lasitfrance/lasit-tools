@@ -1695,7 +1695,7 @@
         <div class="dhl-f"><label>Dimensions <i>(cm, L × l × H)</i></label>
           <div class="dhl-dims"><input id="dhl-l" inputmode="numeric" placeholder="L" oninput="dhlUpdate()"><span>×</span><input id="dhl-w" inputmode="numeric" placeholder="l" oninput="dhlUpdate()"><span>×</span><input id="dhl-h" inputmode="numeric" placeholder="H" oninput="dhlUpdate()"></div></div>
         <div class="dhl-f"><label>Référence <i>(n° commande, CO ou offre — 30 car. max)</i></label><input id="dhl-ref" maxlength="30" oninput="dhlUpdate()"><div class="dhl-hint" id="dhl-ref-n" style="color:var(--text3);"></div></div>
-        <div class="dhl-f"><label>Demandeur <i>(non inclus dans la ligne)</i></label><select id="dhl-demandeur" onchange="dhlUpdate()"></select></div>
+        <div class="dhl-f"><label>Demandeur</label><select id="dhl-demandeur" onchange="dhlUpdate()"></select></div>
       </div>
     </div>
     <div class="dhl-card">
@@ -6732,6 +6732,7 @@ function dhlUpdate(){
   if(!poidsRaw) miss.push('Poids'); else if(!poidsOk){ miss.push('Poids : nombre > 0, ex. 4,5'); bad['dhl-poids']=1; }
   if(dims.some(function(d){return !d;})) miss.push('Dimensions (L, l et H)'); else if(!dimsOk){ miss.push('Dimensions : nombres entiers en cm'); ['dhl-l','dhl-w','dhl-h'].forEach(function(id,i){ if(!/^\d+$/.test(dims[i])||!(+dims[i]>0)) bad[id]=1; }); }
   if(!ref) miss.push('Référence'); else if(ref.length>30){ miss.push('Référence : 30 caractères maximum'); bad['dhl-ref']=1; }
+  var dem=g('dhl-demandeur'); if(!dem) miss.push('Demandeur');
   var f;
   if (dhlType==='CLIENT') {
     f={ societe:g('dhl-societe'), contact:g('dhl-contact'), adresse:g('dhl-adresse'), cp:g('dhl-cp'), ville:g('dhl-ville'), pays:g('dhl-pays'), tel:g('dhl-tel'), email:g('dhl-email') };
@@ -6749,22 +6750,20 @@ function dhlUpdate(){
   if (!ok) { $('dhl-miss').innerHTML = '<b>À compléter :</b> ' + miss.map(cbAttr).join(' · '); window._dhlStr=''; return; }
   var parts, rows;
   if (dhlType==='CLIENT') {
-    parts=['CLIENT', f.societe, f.contact, f.adresse, f.cp, f.ville, f.pays, f.tel, f.email, poidsRaw, dimStr, ref];
-    rows=[['Destinataire','Client'],['Société',f.societe],['Contact',f.contact],['Adresse',f.adresse],['CP / Ville',f.cp+' '+f.ville],['Pays',f.pays],['Téléphone',f.tel],['Email',f.email],['Poids',poidsRaw+' kg'],['Dimensions',dimStr+' cm'],['Référence',ref]];
+    parts=['CLIENT', f.societe, f.contact, f.adresse, f.cp, f.ville, f.pays, f.tel, f.email, poidsRaw, dimStr, ref, dem];
+    rows=[['Destinataire','Client'],['Société',f.societe],['Contact',f.contact],['Adresse',f.adresse],['CP / Ville',f.cp+' '+f.ville],['Pays',f.pays],['Téléphone',f.tel],['Email',f.email],['Poids',poidsRaw+' kg'],['Dimensions',dimStr+' cm'],['Référence',ref],['Demandeur',dem]];
   } else {
-    parts=['ITALIE', poidsRaw, dimStr, ref];
-    rows=[['Destinataire','LASIT Italie'],['Poids',poidsRaw+' kg'],['Dimensions',dimStr+' cm'],['Référence',ref]];
+    parts=['ITALIE', poidsRaw, dimStr, ref, dem];
+    rows=[['Destinataire','LASIT Italie'],['Poids',poidsRaw+' kg'],['Dimensions',dimStr+' cm'],['Référence',ref],['Demandeur',dem]];
   }
   window._dhlStr = parts.join(' ; ');
   $('dhl-prev').innerHTML = rows.map(function(r){ return '<tr><td>'+cbAttr(r[0])+'</td><td>'+cbAttr(r[1])+'</td></tr>'; }).join('');
   $('dhl-str').textContent = window._dhlStr;
-  var dem=g('dhl-demandeur');
-  $('dhl-who').innerHTML = dem ? 'Demandeur : <b>'+cbAttr(dem)+'</b> <span style="color:var(--text3)">(à indiquer à Vincent avec la ligne, pour le renvoi du n° de suivi)</span>' : '';
+  $('dhl-who').innerHTML = '';
 }
 function dhlCopy(){
   var txt=window._dhlStr; if(!txt) return;
-  var dem=dhlClean($('dhl-demandeur') ? $('dhl-demandeur').value : '');
-  var done=function(){ echToast('✓ Ligne copiée'+(dem?' — pensez à préciser : demandeur '+dem:''), 3500); };
+  var done=function(){ echToast('✓ Ligne copiée — collez-la dans votre message à Vincent', 3000); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done).catch(function(){ dhlCopyFallback(txt, done); });
   else dhlCopyFallback(txt, done);
 }
