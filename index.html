@@ -6926,7 +6926,7 @@ var SIG_CODE_PAYS = { 'D':'Allemagne','DE':'Allemagne','A':'Autriche','AT':'Autr
 var SIG_INDIC_PAYS = {}; Object.keys(SIG_INDICATIF).forEach(function(k){ SIG_INDIC_PAYS[SIG_INDICATIF[k]]=k; });
 
 function sigNorm(t){ return String(t||'').replace(/\r/g,'').replace(/[  ]/g,' ').replace(/[ \t]+/g,' '); }
-function sigLines(t){ return sigNorm(t).split(/\n|\s[|•·]\s|\s[lI]\s(?=[A-ZÀ-Þ])/).map(function(l){ return l.replace(/^[\s|•·\-–—>*_]+|[\s|•·\-–—*_]+$/g,'').trim(); }).filter(Boolean); }
+function sigLines(t){ return sigNorm(t).replace(/(^|[\s,])(\d{4,5})\s*[|•·]\s*(?=[A-Za-zÀ-ÿ])/g,'$1$2 ').split(/\n|\s[|•·]\s|\s[lI]\s(?=[A-ZÀ-Þ])/).map(function(l){ return l.replace(/^[\s|•·\-–—>*_]+|[\s|•·\-–—*_]+$/g,'').trim(); }).filter(Boolean); }
 
 function sigParse(text){
   var res = {}, lines = sigLines(text), all = sigNorm(text);
@@ -6934,7 +6934,7 @@ function sigParse(text){
   var JOB = /\b(responsable|directeur|directrice|director|manager|managing|gérant|gerant|ingénieur|ingenieur|engineer|technicien|technician|acheteur|acheteuse|buyer|achats|purchasing|purchase|einkauf|leiter|leiterin|geschäftsführer|geschaftsfuhrer|assistant|assistante|chef|head|ceo|cto|coo|cfo|président|president|commercial|sales|ventes|service|department|département|qualité|quality|production|logistique|logistics|projet|project|méthodes|methodes|maintenance|r&d|bureau|office|ufficio|responsabile|jefe|compras)\b/i;
   var LEGAL = /\b(sas|sasu|sarl|eurl|sa|sca|snc|gmbh|ag|kg|ohg|gmbh & co\.? kg|s\.?p\.?a\.?|s\.?r\.?l\.?|s\.?l\.?|s\.?a\.?u?|ltd|limited|plc|inc|corp|llc|b\.?v\.?|n\.?v\.?|a\/s|ab|oy|sp\.? z o\.?o\.?|s\.?r\.?o\.?|kft|group|groupe|industries|industrie)\b\.?/i;
   var STREET = /\b(rue|avenue|av\.|bd|boulevard|chemin|ch\.|allée|allee|route|rte|impasse|place|pl\.|quai|cours|voie|parc|zone|za|zi|zac|z\.?i\.?|lieu[- ]dit|lotissement|chaussée|square|straße|strasse|str\.|weg|allee|platz|ring|gasse|via|viale|piazza|corso|calle|avenida|carrer|plaza|rua|straat|laan|plein|ul\.|ulica)\b/i;
-  var SKIP = /(https?:\/\/|www\.|@|^tel|^t[ée]l|^phone|^mobile|^mob|^portable|^fax|^gsm|^cell|^p:|^m:|^t:|^f:|linkedin|confidential|confidentiel|disclaimer|this e-?mail|ce message|avis de confidentialit|siret|siren|tva|vat|ust-?id|rcs|capital)/i;
+  var SKIP = /(https?:\/\/|www\.|@|^[\w.\-]+\.(com|fr|de|it|es|eu|net|org|be|nl|ch|at|pt|pl|io)$|^api\b|^tel|^t[ée]l|^phone|^mobile|^mob|^portable|^fax|^gsm|^cell|^p:|^m:|^t:|^f:|linkedin|confidential|confidentiel|disclaimer|this e-?mail|ce message|avis de confidentialit|siret|siren|tva|vat|ust-?id|rcs|capital)/i;
 
   // Email (hors LASIT)
   var emails = (all.match(/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g)||[]).filter(function(e){ return !/@lasit/i.test(e); });
@@ -6951,7 +6951,7 @@ function sigParse(text){
     if (/\+\s?\d*$|\d[\s.]$/.test(before.trim().slice(-3)) && /\d/.test(before.trim().slice(-1))) continue;
     var rest = l.slice(m.index + m[0].length).trim();
     var bits = rest.split(/\s*\(|\s*,\s*|\s+[-–]\s+/);
-    var ville = (bits[0]||'').replace(/\s+(cedex|cédex)(\s*\d+)?$/i,'').trim();
+    var ville = (bits[0]||'').trim();
     if (!ville || /^(tel|tél|fax|phone|mobile)/i.test(ville)) continue;
     res.cp = m[3].replace(/\s+/g, /^\d{4}\s?[A-Z]{2}$/.test(m[3]) ? ' ' : '').replace(/^(\d{4})([A-Z]{2})$/,'$1 $2');
     res.ville = ville; cpLineIdx = i;
@@ -6959,7 +6959,7 @@ function sigParse(text){
     bits.slice(1).forEach(function(b){ var bb=b.replace(/\)$/,'').trim().toLowerCase(); if (SIG_PAYS[bb]) res.pays = SIG_PAYS[bb]; });
     var avant = before.replace(/[,\s\-–]+$/,'').trim();
     if (avant && (STREET.test(avant) || /\d/.test(avant))) res.adresse = avant;
-    else if (i>0 && !SKIP.test(lines[i-1]) && (STREET.test(lines[i-1]) || /^\d+[\s,]/.test(lines[i-1]) || /\d+\s*$/.test(lines[i-1]))) res.adresse = lines[i-1];
+    else for (var b=i-1; b>=Math.max(0,i-3); b--) { var LB=lines[b]; if (SKIP.test(LB)) continue; if (STREET.test(LB) || /^\d+[\s,]/.test(LB)) { res.adresse = LB; break; } if (b===i-1 && /\d+\s*$/.test(LB) && !/:/.test(LB)) { res.adresse = LB; break; } }
     break;
   }
   // Pays écrit en toutes lettres
