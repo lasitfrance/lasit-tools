@@ -6709,7 +6709,7 @@ function openDhl(){
   var sel=$('dhl-pays');
   if (sel && !sel.options.length) sel.innerHTML='<option value="">— Choisir —</option>'+DHL_PAYS_UE.map(function(p){ return '<option'+(p==='France'?' selected':'')+'>'+p+'</option>'; }).join('');
   var dem=$('dhl-demandeur');
-  if (dem) { var cur=dem.value; dem.innerHTML='<option value="">— Choisir —</option>'+getCommerciaux().map(function(n){ return '<option'+(n===cur?' selected':'')+'>'+cbAttr(n)+'</option>'; }).join(''); }
+  if (dem) { var cur=dem.value; dem.innerHTML='<option value="">— Choisir —</option>'+getCommerciaux().map(function(n){ var e=getCommEmail(n); return '<option value="'+cbAttr(e)+'" data-nom="'+cbAttr(n)+'"'+(e&&e===cur?' selected':'')+'>'+cbAttr(n)+(e?' — '+cbAttr(e):' (email non renseigné)')+'</option>'; }).join(''); }
   switchPage('dhl'); dhlUpdate();
 }
 function dhlSetType(t){
@@ -6732,7 +6732,10 @@ function dhlUpdate(){
   if(!poidsRaw) miss.push('Poids'); else if(!poidsOk){ miss.push('Poids : nombre > 0, ex. 4,5'); bad['dhl-poids']=1; }
   if(dims.some(function(d){return !d;})) miss.push('Dimensions (L, l et H)'); else if(!dimsOk){ miss.push('Dimensions : nombres entiers en cm'); ['dhl-l','dhl-w','dhl-h'].forEach(function(id,i){ if(!/^\d+$/.test(dims[i])||!(+dims[i]>0)) bad[id]=1; }); }
   if(!ref) miss.push('Référence'); else if(ref.length>30){ miss.push('Référence : 30 caractères maximum'); bad['dhl-ref']=1; }
-  var dem=g('dhl-demandeur'); if(!dem) miss.push('Demandeur');
+  var demSel=$('dhl-demandeur'), demOpt=demSel && demSel.selectedIndex>0 ? demSel.options[demSel.selectedIndex] : null;
+  var dem=g('dhl-demandeur'), demNom=demOpt ? demOpt.getAttribute('data-nom') : '';
+  if(!demOpt) miss.push('Demandeur');
+  else if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(dem)) miss.push('Demandeur : email non renseigné (Configuration › Équipe)');
   var f;
   if (dhlType==='CLIENT') {
     f={ societe:g('dhl-societe'), contact:g('dhl-contact'), adresse:g('dhl-adresse'), cp:g('dhl-cp'), ville:g('dhl-ville'), pays:g('dhl-pays'), tel:g('dhl-tel'), email:g('dhl-email') };
@@ -6751,10 +6754,10 @@ function dhlUpdate(){
   var parts, rows;
   if (dhlType==='CLIENT') {
     parts=['CLIENT', f.societe, f.contact, f.adresse, f.cp, f.ville, f.pays, f.tel, f.email, poidsRaw, dimStr, ref, dem];
-    rows=[['Destinataire','Client'],['Société',f.societe],['Contact',f.contact],['Adresse',f.adresse],['CP / Ville',f.cp+' '+f.ville],['Pays',f.pays],['Téléphone',f.tel],['Email',f.email],['Poids',poidsRaw+' kg'],['Dimensions',dimStr+' cm'],['Référence',ref],['Demandeur',dem]];
+    rows=[['Destinataire','Client'],['Société',f.societe],['Contact',f.contact],['Adresse',f.adresse],['CP / Ville',f.cp+' '+f.ville],['Pays',f.pays],['Téléphone',f.tel],['Email',f.email],['Poids',poidsRaw+' kg'],['Dimensions',dimStr+' cm'],['Référence',ref],['Demandeur',demNom+' — '+dem]];
   } else {
     parts=['ITALIE', poidsRaw, dimStr, ref, dem];
-    rows=[['Destinataire','LASIT Italie'],['Poids',poidsRaw+' kg'],['Dimensions',dimStr+' cm'],['Référence',ref],['Demandeur',dem]];
+    rows=[['Destinataire','LASIT Italie'],['Poids',poidsRaw+' kg'],['Dimensions',dimStr+' cm'],['Référence',ref],['Demandeur',demNom+' — '+dem]];
   }
   window._dhlStr = parts.join(' ; ');
   $('dhl-prev').innerHTML = rows.map(function(r){ return '<tr><td>'+cbAttr(r[0])+'</td><td>'+cbAttr(r[1])+'</td></tr>'; }).join('');
