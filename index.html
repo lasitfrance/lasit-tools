@@ -6842,6 +6842,7 @@ function dhlUpdate(){
     f={ societe:g('dhl-societe'), contact:g('dhl-contact'), adresse:g('dhl-adresse'), cp:g('dhl-cp'), ville:g('dhl-ville'), pays:g('dhl-pays'), tel:g('dhl-tel'), email:g('dhl-email') };
     var missC=[]; [['societe','Société'],['contact','Contact'],['tel','Téléphone'],['adresse','Adresse'],['cp','Code postal'],['ville','Ville'],['pays','Pays'],['email','Email client']].forEach(function(k){ if(!f[k[0]]) missC.push(k[1]); });
     miss = missC.concat(miss);
+    if (f.tel) { var tn=f.tel.replace(/\(0\)/g,' ').replace(/[.\-\/()]/g,' ').replace(/^00\s*/,'+').replace(/^\+\s+/,'+').replace(/\s+/g,' ').trim(); if (tn!==f.tel) { f.tel=tn; if (document.activeElement!==$('dhl-tel')) $('dhl-tel').value=tn; } }
     if (f.tel && !/^\+\d[\d ]{6,}$/.test(f.tel)) { miss.push('Téléphone : format international, ex. +49 711 1234567'); bad['dhl-tel']=1; }
     if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email)) { miss.push('Email client : adresse invalide'); bad['dhl-email']=1; }
   }
@@ -7004,6 +7005,7 @@ function sigParse(text){
 function sigTelIntl(t, pays){
   var raw=t.replace(/\(0\)/g,' ').replace(/[().\/\-]/g,' ').replace(/\s+/g,' ').trim();
   if (/^00/.test(raw)) raw='+'+raw.slice(2).trim();
+  raw=raw.replace(/^\+\s+/,'+');
   var compact=raw.replace(/\s/g,'');
   if (compact[0]==='+') {
     var d=compact.slice(1);
