@@ -490,6 +490,8 @@
     <div class="nav-sep"></div>
     <button class="nav-btn page-carnet" id="tab-carnet" onclick="openCarnet()">📓 Carnet de bord</button>
     <div class="nav-sep"></div>
+    <button class="nav-btn page-dhl" id="tab-dhl" onclick="openDhl()">📦 Expédition DHL</button>
+    <div class="nav-sep"></div>
     <button class="nav-btn page-config" id="tab-config" onclick="openConfig()">⚙ Configuration</button>
   </nav>
 </header>
@@ -566,6 +568,16 @@
         <div>
           <div style="font-size:16px;font-weight:700;color:var(--text);margin-bottom:4px;">Demandes d'échantillons</div>
           <div style="font-size:13px;color:var(--text2);line-height:1.5;">Saisissez vos demandes de tests laser pour l'Italie. La liste est validée puis transmise à Emanuele, et repart à zéro après l'envoi.</div>
+        </div>
+        <div style="margin-left:auto;color:var(--text3);font-size:20px;flex-shrink:0;">›</div>
+      </button>
+
+      <!-- Expédition DHL -->
+      <button onclick="openDhl()" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:20px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:22px 26px;transition:all .2s;" onmouseover="this.style.borderColor='var(--border2)'" onmouseout="this.style.borderColor='var(--border)'">
+        <div style="width:52px;height:52px;border-radius:12px;background:rgba(250,204,21,.12);border:1px solid rgba(212,160,0,.35);display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0;">📦</div>
+        <div>
+          <div style="font-size:16px;font-weight:700;color:var(--text);margin-bottom:4px;">Expédition DHL</div>
+          <div style="font-size:13px;color:var(--text2);line-height:1.5;">Remplissez les infos d'envoi d'un colis (client ou LASIT Italie) et copiez la ligne à transmettre à Vincent.</div>
         </div>
         <div style="margin-left:auto;color:var(--text3);font-size:20px;flex-shrink:0;">›</div>
       </button>
@@ -1616,6 +1628,88 @@
 </div>
 
 
+<style>
+  :root { --dhl:#B45309; --dhl-bg:rgba(250,204,21,.12); --dhl-br:rgba(212,160,0,.35); }
+  .dhl-hero { display:flex; align-items:center; gap:16px; padding:20px 24px; border-radius:var(--radius-lg); background:var(--dhl-bg); border:1px solid var(--dhl-br); margin-bottom:20px; }
+  .dhl-hero .ico { font-size:28px; }
+  .dhl-hero h1 { font-size:20px; font-weight:700; color:var(--dhl); letter-spacing:-.01em; }
+  .dhl-hero .sub { font-size:11px; color:var(--text2); font-family:DM Mono,monospace; margin-top:3px; }
+  .dhl-card { background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius-lg); padding:20px 22px; margin-bottom:16px; }
+  .dhl-card h3 { font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.12em; color:var(--text3); margin-bottom:14px; font-family:DM Mono,monospace; }
+  .dhl-type { display:flex; gap:8px; margin-bottom:6px; }
+  .dhl-type button { flex:1; padding:12px; border-radius:var(--radius); border:2px solid var(--border2); background:var(--bg3); font:600 14px 'Syne',sans-serif; color:var(--text2); cursor:pointer; }
+  .dhl-type button.on { border-color:var(--dhl); background:var(--dhl-bg); color:var(--dhl); }
+  .dhl-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px 16px; }
+  .dhl-f { display:flex; flex-direction:column; gap:5px; }
+  .dhl-f.full { grid-column:1 / -1; }
+  .dhl-f label { font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.1em; color:var(--text3); font-family:DM Mono,monospace; }
+  .dhl-f label i { font-style:normal; color:var(--text3); text-transform:none; letter-spacing:0; font-weight:400; }
+  .dhl-f input, .dhl-f select { background:var(--bg3); border:1px solid var(--border2); border-radius:var(--radius); padding:9px 11px; font:14px 'Syne',sans-serif; color:var(--text); outline:none; width:100%; box-sizing:border-box; }
+  .dhl-f input:focus, .dhl-f select:focus { border-color:var(--dhl); }
+  .dhl-f input.bad { border-color:var(--red); }
+  .dhl-dims { display:flex; align-items:center; gap:6px; }
+  .dhl-dims input { text-align:center; }
+  .dhl-dims span { color:var(--text3); font-family:DM Mono,monospace; }
+  .dhl-hint { font-size:11px; color:var(--red); font-family:DM Mono,monospace; min-height:14px; }
+  .dhl-miss { font-size:12px; color:var(--text2); background:var(--bg3); border-radius:var(--radius); padding:10px 12px; line-height:1.6; }
+  .dhl-prev { width:100%; border-collapse:collapse; font-size:13px; margin-bottom:14px; }
+  .dhl-prev td { padding:6px 8px; border-bottom:1px solid var(--border); vertical-align:top; }
+  .dhl-prev td:first-child { width:150px; color:var(--text3); font:11px 'DM Mono',monospace; text-transform:uppercase; letter-spacing:.06em; }
+  .dhl-line { display:flex; align-items:center; gap:10px; background:var(--bg3); border:1px solid var(--dhl-br); border-radius:var(--radius); padding:12px 14px; }
+  .dhl-line code { flex:1; font:13px 'DM Mono',monospace; color:var(--text); word-break:break-all; }
+  .dhl-copy { flex-shrink:0; background:var(--dhl); color:#fff; border:none; border-radius:var(--radius); padding:9px 16px; font:600 13px 'Syne',sans-serif; cursor:pointer; }
+  .dhl-copy:disabled { opacity:.4; cursor:default; }
+  .dhl-who { margin-top:10px; font-size:12px; color:var(--text2); }
+  @media(max-width:680px){ .dhl-grid { grid-template-columns:1fr; } }
+</style>
+<div class="view" id="view-dhl">
+  <main class="cb-main">
+    <div class="dhl-hero">
+      <div class="ico">📦</div>
+      <div><h1>Expédition DHL</h1><div class="sub">Remplissez le formulaire · copiez la ligne · transmettez-la à Vincent</div></div>
+    </div>
+    <div class="dhl-card">
+      <h3>Destinataire</h3>
+      <div class="dhl-type">
+        <button id="dhl-t-client" class="on" onclick="dhlSetType('CLIENT')">🏭 Client</button>
+        <button id="dhl-t-italie" onclick="dhlSetType('ITALIE')">🇮🇹 LASIT Italie</button>
+      </div>
+    </div>
+    <div class="dhl-card" id="dhl-bloc-client">
+      <h3>Coordonnées du client</h3>
+      <div class="dhl-grid">
+        <div class="dhl-f full"><label>Société</label><input id="dhl-societe" oninput="dhlUpdate()"></div>
+        <div class="dhl-f"><label>Contact</label><input id="dhl-contact" placeholder="Prénom Nom" oninput="dhlUpdate()"></div>
+        <div class="dhl-f"><label>Téléphone <i>(format international)</i></label><input id="dhl-tel" placeholder="+33 4 78 00 00 00" oninput="dhlUpdate()"></div>
+        <div class="dhl-f full"><label>Adresse <i>(rue et numéro, une ligne)</i></label><input id="dhl-adresse" oninput="dhlUpdate()"></div>
+        <div class="dhl-f"><label>Code postal</label><input id="dhl-cp" oninput="dhlUpdate()"></div>
+        <div class="dhl-f"><label>Ville</label><input id="dhl-ville" oninput="dhlUpdate()"></div>
+        <div class="dhl-f"><label>Pays <i>(Union européenne)</i></label><select id="dhl-pays" onchange="dhlUpdate()"></select></div>
+        <div class="dhl-f"><label>Email client <i>(suivi DHL)</i></label><input id="dhl-email" type="email" oninput="dhlUpdate()"></div>
+      </div>
+    </div>
+    <div class="dhl-card">
+      <h3>Colis</h3>
+      <div class="dhl-grid">
+        <div class="dhl-f"><label>Poids <i>(kg)</i></label><input id="dhl-poids" inputmode="decimal" placeholder="4,5" oninput="dhlUpdate()"></div>
+        <div class="dhl-f"><label>Dimensions <i>(cm, L × l × H)</i></label>
+          <div class="dhl-dims"><input id="dhl-l" inputmode="numeric" placeholder="L" oninput="dhlUpdate()"><span>×</span><input id="dhl-w" inputmode="numeric" placeholder="l" oninput="dhlUpdate()"><span>×</span><input id="dhl-h" inputmode="numeric" placeholder="H" oninput="dhlUpdate()"></div></div>
+        <div class="dhl-f"><label>Référence <i>(n° commande, CO ou offre — 30 car. max)</i></label><input id="dhl-ref" maxlength="30" oninput="dhlUpdate()"><div class="dhl-hint" id="dhl-ref-n" style="color:var(--text3);"></div></div>
+        <div class="dhl-f"><label>Demandeur <i>(non inclus dans la ligne)</i></label><select id="dhl-demandeur" onchange="dhlUpdate()"></select></div>
+      </div>
+    </div>
+    <div class="dhl-card">
+      <h3>Ligne à transmettre</h3>
+      <div id="dhl-miss" class="dhl-miss"></div>
+      <div id="dhl-out" style="display:none;">
+        <table class="dhl-prev" id="dhl-prev"></table>
+        <div class="dhl-line"><code id="dhl-str"></code><button class="dhl-copy" id="dhl-copy" onclick="dhlCopy()">📋 Copier</button></div>
+        <div class="dhl-who" id="dhl-who"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
 <!-- ══════════════════════════════════════════
      PAGE CONFIGURATION
 ══════════════════════════════════════════ -->
@@ -2204,7 +2298,7 @@ function buildSimulatorHTML(ns) {
 //  NAVIGATION & PIN
 // ══════════════════════════════════════════════
 function switchPage(page) {
-  ['home','prix','maint','leads','funnel','echantillons','carnet','config'].forEach(p => {
+  ['home','prix','maint','leads','funnel','echantillons','carnet','dhl','config'].forEach(p => {
     const v = $(`view-${p}`);
     const t = $(`tab-${p}`);
     if (v) v.classList.toggle('active', p === page);
@@ -6604,6 +6698,79 @@ function echCopyEmail(){
 function echFallbackCopy(txt, cb){
   try{ var t=$('ech-mail-body'); if(t){ t.removeAttribute('readonly'); t.select(); document.execCommand('copy'); t.setAttribute('readonly','readonly'); cb&&cb(); return; } }catch(e){}
   echToast('Copie impossible — sélectionnez le texte manuellement');
+}
+
+// ══════════════════════════════════════════════
+//  EXPÉDITION DHL — générateur de ligne pour Vincent
+// ══════════════════════════════════════════════
+var DHL_PAYS_UE = ['Allemagne','Autriche','Belgique','Bulgarie','Chypre','Croatie','Danemark','Espagne','Estonie','Finlande','France','Grèce','Hongrie','Irlande','Italie','Lettonie','Lituanie','Luxembourg','Malte','Pays-Bas','Pologne','Portugal','République tchèque','Roumanie','Slovaquie','Slovénie','Suède'];
+var dhlType = 'CLIENT';
+function openDhl(){
+  var sel=$('dhl-pays');
+  if (sel && !sel.options.length) sel.innerHTML='<option value="">— Choisir —</option>'+DHL_PAYS_UE.map(function(p){ return '<option'+(p==='France'?' selected':'')+'>'+p+'</option>'; }).join('');
+  var dem=$('dhl-demandeur');
+  if (dem) { var cur=dem.value; dem.innerHTML='<option value="">— Choisir —</option>'+getCommerciaux().map(function(n){ return '<option'+(n===cur?' selected':'')+'>'+cbAttr(n)+'</option>'; }).join(''); }
+  switchPage('dhl'); dhlUpdate();
+}
+function dhlSetType(t){
+  dhlType=t;
+  $('dhl-t-client').classList.toggle('on', t==='CLIENT'); $('dhl-t-italie').classList.toggle('on', t==='ITALIE');
+  $('dhl-bloc-client').style.display = t==='CLIENT' ? '' : 'none';
+  dhlUpdate();
+}
+// Nettoyage d'un champ : une ligne, pas de point-virgule, espaces superflus retirés
+function dhlClean(v){ return String(v==null?'':v).replace(/[\r\n\t]+/g,' ').replace(/;/g,',').replace(/\s{2,}/g,' ').trim(); }
+function dhlUpdate(){
+  var g=function(id){ return dhlClean($(id) ? $(id).value : ''); };
+  var miss=[], bad={};
+  // Colis
+  var poidsRaw=g('dhl-poids').replace(/\s/g,'').replace('.',','), poidsN=parseFloat(poidsRaw.replace(',','.'));
+  var poidsOk = /^\d+(,\d+)?$/.test(poidsRaw) && poidsN>0;
+  var dims=['dhl-l','dhl-w','dhl-h'].map(function(id){ return g(id).replace(/\s/g,''); });
+  var dimsOk = dims.every(function(d){ return /^\d+$/.test(d) && +d>0; });
+  var ref=g('dhl-ref');
+  if(!poidsRaw) miss.push('Poids'); else if(!poidsOk){ miss.push('Poids : nombre > 0, ex. 4,5'); bad['dhl-poids']=1; }
+  if(dims.some(function(d){return !d;})) miss.push('Dimensions (L, l et H)'); else if(!dimsOk){ miss.push('Dimensions : nombres entiers en cm'); ['dhl-l','dhl-w','dhl-h'].forEach(function(id,i){ if(!/^\d+$/.test(dims[i])||!(+dims[i]>0)) bad[id]=1; }); }
+  if(!ref) miss.push('Référence'); else if(ref.length>30){ miss.push('Référence : 30 caractères maximum'); bad['dhl-ref']=1; }
+  var f;
+  if (dhlType==='CLIENT') {
+    f={ societe:g('dhl-societe'), contact:g('dhl-contact'), adresse:g('dhl-adresse'), cp:g('dhl-cp'), ville:g('dhl-ville'), pays:g('dhl-pays'), tel:g('dhl-tel'), email:g('dhl-email') };
+    var missC=[]; [['societe','Société'],['contact','Contact'],['tel','Téléphone'],['adresse','Adresse'],['cp','Code postal'],['ville','Ville'],['pays','Pays'],['email','Email client']].forEach(function(k){ if(!f[k[0]]) missC.push(k[1]); });
+    miss = missC.concat(miss);
+    if (f.tel && !/^\+\d[\d ]{6,}$/.test(f.tel)) { miss.push('Téléphone : format international, ex. +49 711 1234567'); bad['dhl-tel']=1; }
+    if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email)) { miss.push('Email client : adresse invalide'); bad['dhl-email']=1; }
+  }
+  ['dhl-poids','dhl-l','dhl-w','dhl-h','dhl-ref','dhl-tel','dhl-email'].forEach(function(id){ if($(id)) $(id).classList.toggle('bad', !!bad[id]); });
+  if ($('dhl-ref-n')) $('dhl-ref-n').textContent = ref.length ? ref.length+' / 30' : '';
+  var dimStr = dims.join('x');
+  var ok = !miss.length;
+  $('dhl-miss').style.display = ok ? 'none' : 'block';
+  $('dhl-out').style.display  = ok ? 'block' : 'none';
+  if (!ok) { $('dhl-miss').innerHTML = '<b>À compléter :</b> ' + miss.map(cbAttr).join(' · '); window._dhlStr=''; return; }
+  var parts, rows;
+  if (dhlType==='CLIENT') {
+    parts=['CLIENT', f.societe, f.contact, f.adresse, f.cp, f.ville, f.pays, f.tel, f.email, poidsRaw, dimStr, ref];
+    rows=[['Destinataire','Client'],['Société',f.societe],['Contact',f.contact],['Adresse',f.adresse],['CP / Ville',f.cp+' '+f.ville],['Pays',f.pays],['Téléphone',f.tel],['Email',f.email],['Poids',poidsRaw+' kg'],['Dimensions',dimStr+' cm'],['Référence',ref]];
+  } else {
+    parts=['ITALIE', poidsRaw, dimStr, ref];
+    rows=[['Destinataire','LASIT Italie'],['Poids',poidsRaw+' kg'],['Dimensions',dimStr+' cm'],['Référence',ref]];
+  }
+  window._dhlStr = parts.join(' ; ');
+  $('dhl-prev').innerHTML = rows.map(function(r){ return '<tr><td>'+cbAttr(r[0])+'</td><td>'+cbAttr(r[1])+'</td></tr>'; }).join('');
+  $('dhl-str').textContent = window._dhlStr;
+  var dem=g('dhl-demandeur');
+  $('dhl-who').innerHTML = dem ? 'Demandeur : <b>'+cbAttr(dem)+'</b> <span style="color:var(--text3)">(à indiquer à Vincent avec la ligne, pour le renvoi du n° de suivi)</span>' : '';
+}
+function dhlCopy(){
+  var txt=window._dhlStr; if(!txt) return;
+  var dem=dhlClean($('dhl-demandeur') ? $('dhl-demandeur').value : '');
+  var done=function(){ echToast('✓ Ligne copiée'+(dem?' — pensez à préciser : demandeur '+dem:''), 3500); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done).catch(function(){ dhlCopyFallback(txt, done); });
+  else dhlCopyFallback(txt, done);
+}
+function dhlCopyFallback(txt, cb){
+  try { var t=document.createElement('textarea'); t.value=txt; t.style.position='fixed'; t.style.opacity='0'; document.body.appendChild(t); t.select(); document.execCommand('copy'); document.body.removeChild(t); cb&&cb(); }
+  catch(e){ echToast('Copie impossible — sélectionnez la ligne manuellement'); }
 }
 
 
