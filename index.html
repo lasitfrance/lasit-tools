@@ -577,7 +577,7 @@
         <div style="width:52px;height:52px;border-radius:12px;background:rgba(250,204,21,.12);border:1px solid rgba(212,160,0,.35);display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0;">📦</div>
         <div>
           <div style="font-size:16px;font-weight:700;color:var(--text);margin-bottom:4px;">Expédition</div>
-          <div style="font-size:13px;color:var(--text2);line-height:1.5;">Remplissez les infos d'envoi d'un colis (client ou LASIT Italie).</div>
+          <div style="font-size:13px;color:var(--text2);line-height:1.5;">Remplissez les infos d'envoi d'un colis (client, LASIT Italie ou LASIT Iberica).</div>
         </div>
         <div style="margin-left:auto;color:var(--text3);font-size:20px;flex-shrink:0;">›</div>
       </button>
@@ -1684,7 +1684,7 @@
   .dhl-choose { padding:26px 24px !important; text-align:center; }
   .dhl-choose .q { font-size:16px; font-weight:700; color:var(--text); margin-bottom:18px; }
   .dhl-choose .opts { display:flex; gap:16px; justify-content:center; flex-wrap:wrap; }
-  .dhl-choose button { width:260px; padding:22px 18px; border-radius:var(--radius-lg); border:2px solid var(--border2); background:var(--bg3); cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:6px; font-family:'Syne',sans-serif; transition:all .15s; }
+  .dhl-choose button { width:230px; padding:22px 18px; border-radius:var(--radius-lg); border:2px solid var(--border2); background:var(--bg3); cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:6px; font-family:'Syne',sans-serif; transition:all .15s; }
   .dhl-choose button:hover { border-color:var(--dhl); background:var(--dhl-bg); }
   .dhl-choose button span { font-size:34px; }
   .dhl-choose button b { font-size:17px; color:var(--text); }
@@ -1706,13 +1706,15 @@
       <div class="dhl-type" id="dhl-type-head" style="display:none;">
         <button id="dhl-t-client" class="on" onclick="dhlSetType('CLIENT')">🏭 Client</button>
         <button id="dhl-t-italie" onclick="dhlSetType('ITALIE')"><svg class="it-flag" width="18" height="12" viewBox="0 0 3 2" style="vertical-align:middle;border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.12);"><rect width="1" height="2" fill="#009246"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#CE2B37"/></svg> LASIT Italie</button>
+        <button id="dhl-t-iberica" onclick="dhlSetType('IBERICA')"><svg class="es-flag" width="18" height="12" viewBox="0 0 3 2" style="vertical-align:middle;border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.12);"><rect width="3" height="2" fill="#AA151B"/><rect y="0.5" width="3" height="1" fill="#F1BF00"/></svg> LASIT Iberica</button>
       </div>
     </div>
     <div class="dhl-card dhl-choose" id="dhl-choose">
-      <div class="q">L'expédition est-elle pour un client ou pour LASIT Italie ?</div>
+      <div class="q">Pour qui est l'expédition ?</div>
       <div class="opts">
         <button onclick="dhlSetType('CLIENT')"><span>🏭</span><b>Client</b><i>Envoi chez un client ou un prospect</i></button>
         <button onclick="dhlSetType('ITALIE')"><span><svg class="it-flag" width="48" height="32" viewBox="0 0 3 2" style="vertical-align:middle;border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.12);"><rect width="1" height="2" fill="#009246"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#CE2B37"/></svg></span><b>LASIT Italie</b><i>Envoi d'échantillon ou de pièce à l'usine</i></button>
+        <button onclick="dhlSetType('IBERICA')"><span><svg class="es-flag" width="48" height="32" viewBox="0 0 3 2" style="vertical-align:middle;border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.12);"><rect width="3" height="2" fill="#AA151B"/><rect y="0.5" width="3" height="1" fill="#F1BF00"/></svg></span><b>LASIT Iberica</b><i>Envoi à la filiale espagnole</i></button>
       </div>
     </div>
     <div id="dhl-form" style="display:none;">
@@ -6791,10 +6793,10 @@ function openDhl(){
 function dhlSetType(t){
   dhlType=t;
   $('dhl-choose').style.display='none'; $('dhl-form').style.display=''; $('dhl-type-head').style.display='';
-  $('dhl-ref').placeholder = t==='ITALIE' ? 'Nom du client' : 'Nom du client (par défaut)';
+  $('dhl-ref').placeholder = t!=='CLIENT' ? 'Nom du client' : 'Nom du client (par défaut)';
   if (t==='CLIENT' && !dhlRefManual) $('dhl-ref').value = dhlClean($('dhl-societe').value).slice(0,30);
-  if (t==='ITALIE' && !dhlRefManual) $('dhl-ref').value = '';
-  $('dhl-t-client').classList.toggle('on', t==='CLIENT'); $('dhl-t-italie').classList.toggle('on', t==='ITALIE');
+  if (t!=='CLIENT' && !dhlRefManual) $('dhl-ref').value = '';
+  $('dhl-t-client').classList.toggle('on', t==='CLIENT'); $('dhl-t-italie').classList.toggle('on', t==='ITALIE'); $('dhl-t-iberica').classList.toggle('on', t==='IBERICA');
   $('dhl-bloc-client').style.display = t==='CLIENT' ? '' : 'none';
   dhlUpdate();
 }
@@ -6843,11 +6845,12 @@ function dhlUpdate(){
     parts=['CLIENT', f.societe, f.contact, f.adresse, f.cp, f.ville, f.pays, f.tel, f.email, poidsRaw, dimStr, ref, dem];
     rows=[['Destinataire','Client'],['Société',f.societe],['Contact',f.contact],['Adresse',f.adresse],['CP / Ville',f.cp+' '+f.ville],['Pays',f.pays],['Téléphone',f.tel],['Email',f.email],['Poids',poidsRaw+' kg'],['Dimensions',dimStr+' cm'],['Référence',ref],['Demandeur',demNom+' — '+dem]];
   } else {
-    parts=['ITALIE', poidsRaw, dimStr, ref, dem];
-    rows=[['Destinataire','LASIT Italie'],['Poids',poidsRaw+' kg'],['Dimensions',dimStr+' cm'],['Référence',ref],['Demandeur',demNom+' — '+dem]];
+    var nomDest = dhlType==='IBERICA' ? 'LASIT Iberica' : 'LASIT Italie';
+    parts=[dhlType, poidsRaw, dimStr, ref, dem];
+    rows=[['Destinataire',nomDest],['Poids',poidsRaw+' kg'],['Dimensions',dimStr+' cm'],['Référence',ref],['Demandeur',demNom+' — '+dem]];
   }
   window._dhlStr = parts.join(' ; ');
-  window._dhlInfo = { rows:rows, dem:dem, demNom:demNom, ref:ref, urg:urg, dest: dhlType==='CLIENT' ? f.societe + ' (' + f.pays + ')' : 'LASIT Italie' };
+  window._dhlInfo = { rows:rows, dem:dem, demNom:demNom, ref:ref, urg:urg, dest: dhlType==='CLIENT' ? f.societe + ' (' + f.pays + ')' : (dhlType==='IBERICA' ? 'LASIT Iberica' : 'LASIT Italie') };
   $('dhl-prev').innerHTML = rows.map(function(r){ return '<tr><td>'+cbAttr(r[0])+'</td><td>'+cbAttr(r[1])+'</td></tr>'; }).join('');
   $('dhl-str').textContent = window._dhlStr;
   $('dhl-who').innerHTML = '';
