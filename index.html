@@ -1679,6 +1679,14 @@
   .dhl-res { padding:10px 14px !important; }
   .dhl-main .dhl-line { padding:8px 10px; gap:8px; }
   .dhl-main .dhl-line code { font-size:12px; }
+  .dhl-choose { padding:26px 24px !important; text-align:center; }
+  .dhl-choose .q { font-size:16px; font-weight:700; color:var(--text); margin-bottom:18px; }
+  .dhl-choose .opts { display:flex; gap:16px; justify-content:center; flex-wrap:wrap; }
+  .dhl-choose button { width:260px; padding:22px 18px; border-radius:var(--radius-lg); border:2px solid var(--border2); background:var(--bg3); cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:6px; font-family:'Syne',sans-serif; transition:all .15s; }
+  .dhl-choose button:hover { border-color:var(--dhl); background:var(--dhl-bg); }
+  .dhl-choose button span { font-size:34px; }
+  .dhl-choose button b { font-size:17px; color:var(--text); }
+  .dhl-choose button i { font-style:normal; font-size:12px; color:var(--text2); }
   .dhl-sendrow { display:flex; align-items:center; gap:12px; }
   .dhl-sendrow .dhl-miss { flex:1; }
   .dhl-sendrow .dhl-miss.ok { background:#F0FDF4; color:#15803D; }
@@ -1693,15 +1701,23 @@
   <main class="cb-main dhl-main">
     <div class="dhl-head">
       <div class="dhl-title"><span>📦</span><div><h1>Expédition</h1><div class="sub">Remplissez le formulaire · envoyez la demande à Vincent</div></div></div>
-      <div class="dhl-type">
+      <div class="dhl-type" id="dhl-type-head" style="display:none;">
         <button id="dhl-t-client" class="on" onclick="dhlSetType('CLIENT')">🏭 Client</button>
         <button id="dhl-t-italie" onclick="dhlSetType('ITALIE')">🇮🇹 LASIT Italie</button>
       </div>
     </div>
+    <div class="dhl-card dhl-choose" id="dhl-choose">
+      <div class="q">L'expédition est-elle pour un client ou pour LASIT Italie ?</div>
+      <div class="opts">
+        <button onclick="dhlSetType('CLIENT')"><span>🏭</span><b>Client</b><i>Envoi chez un client ou un prospect</i></button>
+        <button onclick="dhlSetType('ITALIE')"><span>🇮🇹</span><b>LASIT Italie</b><i>Envoi d'échantillon ou de pièce à l'usine</i></button>
+      </div>
+    </div>
+    <div id="dhl-form" style="display:none;">
     <div class="dhl-card" id="dhl-bloc-client">
       <h3>Coordonnées du client</h3>
       <div class="dhl-grid">
-        <div class="dhl-f s2"><label>Société</label><input id="dhl-societe" oninput="dhlUpdate()"></div>
+        <div class="dhl-f s2"><label>Société</label><input id="dhl-societe" oninput="dhlSocieteInput()"></div>
         <div class="dhl-f"><label>Contact</label><input id="dhl-contact" placeholder="Prénom Nom" oninput="dhlUpdate()"></div>
         <div class="dhl-f"><label>Téléphone <i>(+indicatif)</i></label><input id="dhl-tel" placeholder="+33 4 78 00 00 00" oninput="dhlUpdate()"></div>
         <div class="dhl-f s2"><label>Adresse <i>(rue et numéro)</i></label><input id="dhl-adresse" oninput="dhlUpdate()"></div>
@@ -1717,7 +1733,7 @@
         <div class="dhl-f"><label>Poids <i>(kg)</i></label><input id="dhl-poids" inputmode="decimal" placeholder="4,5" oninput="dhlUpdate()"></div>
         <div class="dhl-f"><label>Dimensions <i>(cm, L × l × H)</i></label>
           <div class="dhl-dims"><input id="dhl-l" inputmode="numeric" placeholder="L" oninput="dhlUpdate()"><span>×</span><input id="dhl-w" inputmode="numeric" placeholder="l" oninput="dhlUpdate()"><span>×</span><input id="dhl-h" inputmode="numeric" placeholder="H" oninput="dhlUpdate()"></div></div>
-        <div class="dhl-f"><label>Référence <i>(30 car. max) <span id="dhl-ref-n"></span></i></label><input id="dhl-ref" maxlength="30" placeholder="N° commande, CO, offre" oninput="dhlUpdate()"></div>
+        <div class="dhl-f"><label>Référence <i>(30 car. max) <span id="dhl-ref-n"></span></i></label><input id="dhl-ref" maxlength="30" placeholder="Nom du client" oninput="dhlRefInput()"></div>
         <div class="dhl-f"><label>Demandeur</label><select id="dhl-demandeur" onchange="dhlUpdate()"></select></div>
       </div>
     </div>
@@ -1727,6 +1743,7 @@
         <button class="dhl-copy" id="dhl-send" onclick="dhlSend()" disabled>✉ Envoyer la demande</button>
       </div>
       <div id="dhl-out" style="display:none;"><table id="dhl-prev"></table><code id="dhl-str"></code><div id="dhl-who"></div></div>
+    </div>
     </div>
   </main>
 </div>
@@ -6741,16 +6758,29 @@ function echFallbackCopy(txt, cb){
 //  EXPÉDITION (DHL / DPD) — générateur de ligne pour Vincent
 // ══════════════════════════════════════════════
 var DHL_PAYS_UE = ['Allemagne','Autriche','Belgique','Bulgarie','Chypre','Croatie','Danemark','Espagne','Estonie','Finlande','France','Grèce','Hongrie','Irlande','Italie','Lettonie','Lituanie','Luxembourg','Malte','Pays-Bas','Pologne','Portugal','République tchèque','Roumanie','Slovaquie','Slovénie','Suède'];
-var dhlType = 'CLIENT';
+var dhlType = null, dhlRefManual = false;
+function dhlSocieteInput(){
+  // Référence par défaut = nom du client, tant qu'elle n'a pas été modifiée à la main
+  if (dhlType==='CLIENT' && !dhlRefManual) $('dhl-ref').value = dhlClean($('dhl-societe').value).slice(0,30);
+  dhlUpdate();
+}
+function dhlRefInput(){ dhlRefManual = !!$('dhl-ref').value.trim(); dhlUpdate(); }
+function dhlChoose(){
+  dhlType=null; $('dhl-choose').style.display=''; $('dhl-form').style.display='none'; $('dhl-type-head').style.display='none';
+}
 function openDhl(){
   var sel=$('dhl-pays');
   if (sel && !sel.options.length) sel.innerHTML='<option value="">— Choisir —</option>'+DHL_PAYS_UE.map(function(p){ return '<option'+(p==='France'?' selected':'')+'>'+p+'</option>'; }).join('');
   var dem=$('dhl-demandeur');
   if (dem) { var cur=dem.value; dem.innerHTML='<option value="">— Choisir —</option>'+getCommerciaux().map(function(n){ var e=getCommEmail(n); return '<option value="'+cbAttr(e)+'" data-nom="'+cbAttr(n)+'"'+(e&&e===cur?' selected':'')+' title="'+cbAttr(e)+'">'+cbAttr(n)+(e?'':' (email non renseigné)')+'</option>'; }).join(''); }
-  switchPage('dhl'); dhlUpdate();
+  switchPage('dhl'); dhlChoose();
 }
 function dhlSetType(t){
   dhlType=t;
+  $('dhl-choose').style.display='none'; $('dhl-form').style.display=''; $('dhl-type-head').style.display='';
+  $('dhl-ref').placeholder = t==='ITALIE' ? 'Nom du client' : 'Nom du client (par défaut)';
+  if (t==='CLIENT' && !dhlRefManual) $('dhl-ref').value = dhlClean($('dhl-societe').value).slice(0,30);
+  if (t==='ITALIE' && !dhlRefManual) $('dhl-ref').value = '';
   $('dhl-t-client').classList.toggle('on', t==='CLIENT'); $('dhl-t-italie').classList.toggle('on', t==='ITALIE');
   $('dhl-bloc-client').style.display = t==='CLIENT' ? '' : 'none';
   dhlUpdate();
@@ -6758,6 +6788,7 @@ function dhlSetType(t){
 // Nettoyage d'un champ : une ligne, pas de point-virgule, espaces superflus retirés
 function dhlClean(v){ return String(v==null?'':v).replace(/[\r\n\t]+/g,' ').replace(/;/g,',').replace(/\s{2,}/g,' ').trim(); }
 function dhlUpdate(){
+  if (!dhlType) return;
   var g=function(id){ return dhlClean($(id) ? $(id).value : ''); };
   var miss=[], bad={};
   // Colis
@@ -6828,10 +6859,10 @@ function dhlSend(){
       // Formulaire remis à zéro (le demandeur est conservé) pour éviter un double envoi
       ['dhl-societe','dhl-contact','dhl-tel','dhl-adresse','dhl-cp','dhl-ville','dhl-email','dhl-poids','dhl-l','dhl-w','dhl-h','dhl-ref'].forEach(function(id){ if($(id)) $(id).value=''; });
       if($('dhl-pays')) $('dhl-pays').value='France';
-      dhlUpdate();
+      dhlRefManual=false; dhlChoose();
     })
     .catch(function(err){ var m=(err&&(err.text||err.message))||('statut '+(err&&err.status)); echToast('✕ Échec de l\'envoi : '+m, 5000); console.error('[EmailJS] exp', err); })
-    .finally(function(){ btn.textContent='✉ Envoyer la demande'; dhlUpdate(); });
+    .finally(function(){ btn.textContent='✉ Envoyer la demande'; if(dhlType) dhlUpdate(); });
 }
 function dhlCopyFallback(txt, cb){
   try { var t=document.createElement('textarea'); t.value=txt; t.style.position='fixed'; t.style.opacity='0'; document.body.appendChild(t); t.select(); document.execCommand('copy'); document.body.removeChild(t); cb&&cb(); }
