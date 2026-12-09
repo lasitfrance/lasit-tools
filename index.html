@@ -1672,6 +1672,7 @@
   .dhl-main .dhl-card { padding:14px 18px; margin-bottom:10px; }
   .dhl-main .dhl-card h3 { margin-bottom:8px; }
   .dhl-main .dhl-grid { grid-template-columns:repeat(4, 1fr); gap:8px 12px; }
+  .dhl-main .dhl-grid.dhl-grid-colis { grid-template-columns:0.8fr 1.3fr 1.3fr 1.2fr 0.9fr; }
   .dhl-f.s2 { grid-column:span 2; } .dhl-f.s3 { grid-column:span 3; }
   .dhl-main .dhl-f { gap:3px; }
   .dhl-main .dhl-f input, .dhl-main .dhl-f select { padding:7px 10px; font-size:13.5px; }
@@ -1694,8 +1695,8 @@
   #dhl-send:disabled { background:#CBD5E1; color:#64748B; opacity:1; cursor:not-allowed; }
   .dhl-copy2 { background:var(--bg2) !important; color:var(--text2) !important; border:1px solid var(--border2) !important; }
   #dhl-ref-n { margin-left:4px; }
-  @media(max-width:900px){ .dhl-main .dhl-grid { grid-template-columns:1fr 1fr; } .dhl-f.s3 { grid-column:span 2; } .dhl-main .dhl-line { flex-wrap:wrap; } }
-  @media(max-width:560px){ .dhl-main .dhl-grid { grid-template-columns:1fr; } .dhl-f.s2, .dhl-f.s3 { grid-column:auto; } }
+  @media(max-width:900px){ .dhl-main .dhl-grid, .dhl-main .dhl-grid.dhl-grid-colis { grid-template-columns:1fr 1fr; } .dhl-f.s3 { grid-column:span 2; } .dhl-main .dhl-line { flex-wrap:wrap; } }
+  @media(max-width:560px){ .dhl-main .dhl-grid, .dhl-main .dhl-grid.dhl-grid-colis { grid-template-columns:1fr; } .dhl-f.s2, .dhl-f.s3 { grid-column:auto; } }
 </style>
 <div class="view" id="view-dhl">
   <main class="cb-main dhl-main">
@@ -1729,12 +1730,13 @@
     </div>
     <div class="dhl-card">
       <h3>Colis</h3>
-      <div class="dhl-grid">
+      <div class="dhl-grid dhl-grid-colis">
         <div class="dhl-f"><label>Poids <i>(kg)</i></label><input id="dhl-poids" inputmode="decimal" placeholder="4,5" oninput="dhlUpdate()"></div>
         <div class="dhl-f"><label>Dimensions <i>(cm, L × l × H)</i></label>
           <div class="dhl-dims"><input id="dhl-l" inputmode="numeric" placeholder="L" oninput="dhlUpdate()"><span>×</span><input id="dhl-w" inputmode="numeric" placeholder="l" oninput="dhlUpdate()"><span>×</span><input id="dhl-h" inputmode="numeric" placeholder="H" oninput="dhlUpdate()"></div></div>
         <div class="dhl-f"><label>Référence <i>(30 car. max) <span id="dhl-ref-n"></span></i></label><input id="dhl-ref" maxlength="30" placeholder="Nom du client" oninput="dhlRefInput()"></div>
         <div class="dhl-f"><label>Demandeur</label><select id="dhl-demandeur" onchange="dhlUpdate()"></select></div>
+        <div class="dhl-f"><label>Urgence</label><select id="dhl-urgence" onchange="dhlUpdate()"><option value="">— Choisir —</option><option value="Urgent">🔴 Urgent</option><option value="Normal">🟢 Normal</option></select></div>
       </div>
     </div>
     <div class="dhl-card dhl-res">
@@ -3352,6 +3354,7 @@ function teamGetTech(){
       leasing:teamNum(t.leasing,d.leasing),
       peages:(isFinite(parseFloat(t.peages)) ? parseFloat(t.peages) : d.peages), kman:teamNum(t.kman,d.kman),
       coutHoraire:(isFinite(parseFloat(t.coutHoraire)) && parseFloat(t.coutHoraire)>0 ? parseFloat(t.coutHoraire) : 0),
+      email:(t.email==null ? commGuessEmail(t.nom) : String(t.email).trim()),
       base:String(t.base||'').trim() || d.base };
   });
   return out;
@@ -3379,6 +3382,8 @@ function teamRender(){
       '<div class="tcc-body">'+
         '<div class="tcc-row" style="align-items:flex-start;"><span class="tcc-lbl" style="padding-top:4px;">Base (départ)</span>'+
           '<input type="text" class="tcc-num" value="'+cbAttr(t.base)+'" placeholder="Adresse de départ" style="flex:1;margin-left:12px;text-align:left;font-size:11px;padding:4px 8px;" oninput="teamSetTech(\''+id+'\',\'base\',this.value)"></div>'+
+        '<div class="tcc-row"><span class="tcc-lbl">Email</span>'+
+          '<input type="email" class="tcc-num" value="'+cbAttr(t.email==null ? commGuessEmail(t.nom) : t.email)+'" placeholder="prenom.nom@lasitlaser.fr" style="flex:1;margin-left:12px;text-align:left;font-size:11px;padding:4px 8px;" oninput="teamSetTech(\''+id+'\',\'email\',this.value)"></div>'+
         '<div class="tcc-sec">🚐 Véhicule <span>→ transport</span></div>'+
         num('leasing','Leasing mensuel','€/mois',10)+
         num('peages','Péages annuels','€/an',100)+
@@ -3411,7 +3416,7 @@ function teamDelComm(i){
 }
 function teamSetTech(id,f,v){
   TEAM.tech[id][f]=v;
-  if (f!=='nom' && f!=='base') { setTimeout(refreshCfgIK,0); }
+  if (f!=='nom' && f!=='base' && f!=='email') { setTimeout(refreshCfgIK,0); }
   if (f==='nom'){ var av=$('team-tav-'+id), nom=String(v||'').trim(), pend=(!nom||nom==='À venir'); if (av){ av.textContent=pend?'?':techInitiales(nom); av.className='tcc-av'+(pend?' pending':''); } }
   saveConfig();
 }
@@ -6772,7 +6777,14 @@ function openDhl(){
   var sel=$('dhl-pays');
   if (sel && !sel.options.length) sel.innerHTML='<option value="">— Choisir —</option>'+DHL_PAYS_UE.map(function(p){ return '<option'+(p==='France'?' selected':'')+'>'+p+'</option>'; }).join('');
   var dem=$('dhl-demandeur');
-  if (dem) { var cur=dem.value; dem.innerHTML='<option value="">— Choisir —</option>'+getCommerciaux().map(function(n){ var e=getCommEmail(n); return '<option value="'+cbAttr(e)+'" data-nom="'+cbAttr(n)+'"'+(e&&e===cur?' selected':'')+' title="'+cbAttr(e)+'">'+cbAttr(n)+(e?'':' (email non renseigné)')+'</option>'; }).join(''); }
+  if (dem) {
+    var cur=dem.value, opt=function(n,e){ return '<option value="'+cbAttr(e)+'" data-nom="'+cbAttr(n)+'"'+(e&&e===cur?' selected':'')+' title="'+cbAttr(e)+'">'+cbAttr(n)+(e?'':' (email non renseigné)')+'</option>'; };
+    var comm=getCommerciaux(), vus={}; comm.forEach(function(n){ vus[n.toLowerCase()]=1; });
+    var techs=getTechIds().map(function(id){ var d=getTechData(id), nom=String(d.nom||'').trim(); return (!nom||nom==='À venir'||vus[nom.toLowerCase()]) ? null : { nom:nom, email:(d.email==null ? commGuessEmail(nom) : String(d.email).trim()) }; }).filter(Boolean);
+    dem.innerHTML='<option value="">— Choisir —</option>'+
+      '<optgroup label="Commerciaux">'+comm.map(function(n){ return opt(n,getCommEmail(n)); }).join('')+'</optgroup>'+
+      (techs.length ? '<optgroup label="Techniciens">'+techs.map(function(t){ return opt(t.nom,t.email); }).join('')+'</optgroup>' : '');
+  }
   switchPage('dhl'); dhlChoose();
 }
 function dhlSetType(t){
@@ -6803,6 +6815,7 @@ function dhlUpdate(){
   var demSel=$('dhl-demandeur'), demOpt=demSel && demSel.selectedIndex>0 ? demSel.options[demSel.selectedIndex] : null;
   var dem=g('dhl-demandeur'), demNom=demOpt ? demOpt.getAttribute('data-nom') : '';
   if(!demOpt) miss.push('Demandeur');
+  var urg=g('dhl-urgence'); if(!urg) miss.push('Urgence');
   else if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(dem)) miss.push('Demandeur : email non renseigné (Configuration › Équipe)');
   var f;
   if (dhlType==='CLIENT') {
@@ -6813,7 +6826,7 @@ function dhlUpdate(){
     if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email)) { miss.push('Email client : adresse invalide'); bad['dhl-email']=1; }
   }
   // Couleur de chaque champ : vert si rempli et valide, rouge sinon
-  var champs=['dhl-poids','dhl-l','dhl-w','dhl-h','dhl-ref','dhl-demandeur'];
+  var champs=['dhl-poids','dhl-l','dhl-w','dhl-h','dhl-ref','dhl-demandeur','dhl-urgence'];
   if (dhlType==='CLIENT') champs=champs.concat(['dhl-societe','dhl-contact','dhl-tel','dhl-adresse','dhl-cp','dhl-ville','dhl-pays','dhl-email']);
   if (demOpt && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(dem)) bad['dhl-demandeur']=1;
   champs.forEach(function(id){ var el=$(id); if(!el) return; var v=dhlClean(el.tagName==='SELECT' ? (el.selectedIndex>0 ? (el.value||'x') : '') : el.value); var isBad = !v || !!bad[id]; el.classList.toggle('bad', isBad); el.classList.toggle('ok', !isBad); });
@@ -6833,7 +6846,7 @@ function dhlUpdate(){
     rows=[['Destinataire','LASIT Italie'],['Poids',poidsRaw+' kg'],['Dimensions',dimStr+' cm'],['Référence',ref],['Demandeur',demNom+' — '+dem]];
   }
   window._dhlStr = parts.join(' ; ');
-  window._dhlInfo = { rows:rows, dem:dem, demNom:demNom, ref:ref, dest: dhlType==='CLIENT' ? f.societe + ' (' + f.pays + ')' : 'LASIT Italie' };
+  window._dhlInfo = { rows:rows, dem:dem, demNom:demNom, ref:ref, urg:urg, dest: dhlType==='CLIENT' ? f.societe + ' (' + f.pays + ')' : 'LASIT Italie' };
   $('dhl-prev').innerHTML = rows.map(function(r){ return '<tr><td>'+cbAttr(r[0])+'</td><td>'+cbAttr(r[1])+'</td></tr>'; }).join('');
   $('dhl-str').textContent = window._dhlStr;
   $('dhl-who').innerHTML = '';
@@ -6849,15 +6862,20 @@ function dhlSend(){
   if(typeof emailjs==='undefined'){ echToast('⚠ EmailJS non chargé — rechargez la page'); return; }
   var to=(getCfg().expDest||'vincent.vandomme@lasitlaser.fr').trim();
   var btn=$('dhl-send'); btn.disabled=true; btn.textContent='⏳ Envoi…';
-  var subject='Demande d\'expédition — '+inf.dest+' — '+inf.ref;
+  var urgent = inf.urg==='Urgent';
+  var subject=(urgent ? '🔴 URGENT — ' : '🟢 Normal — ')+'Demande d\'expédition — '+inf.dest+' — '+inf.ref;
+  var bandeau = urgent
+    ? '<span style="display:inline-block;background:#DC2626;color:#fff;font-weight:bold;padding:4px 12px;border-radius:4px;font-size:15px;">🔴 URGENT</span>'
+    : '<span style="display:inline-block;background:#16A34A;color:#fff;font-weight:bold;padding:4px 12px;border-radius:4px;font-size:15px;">🟢 NORMAL</span>';
   var corps='Nouvelle demande d\'expédition de '+inf.demNom+'.\n\nLigne pour Claude :\n'+txt+'\n\n'+
             inf.rows.map(function(r){ return r[0]+' : '+r[1]; }).join('\n');
-  var html=mailEsc(corps).split('\n').map(function(l){ return l===mailEsc(txt) ? '<b>'+l+'</b>' : l; }).join('\n');
+  var html=bandeau+'\n\n'+mailEsc(corps).split('\n').map(function(l){ return l===mailEsc(txt) ? '<b>'+l+'</b>' : l; }).join('\n')+
+           '\nUrgence : '+(urgent ? '<b style="color:#DC2626;">Urgent</b>' : '<b style="color:#16A34A;">Normal</b>');
   emailjs.send(EMAILJS_SERVICE, EMAILJS_TEMPLATE, { to_email:to, cc_email:inf.dem, subject:subject, message:html })
     .then(function(){
       echToast('✓ Demande envoyée à '+to+' (copie : '+inf.dem+')', 4500);
       // Formulaire remis à zéro (le demandeur est conservé) pour éviter un double envoi
-      ['dhl-societe','dhl-contact','dhl-tel','dhl-adresse','dhl-cp','dhl-ville','dhl-email','dhl-poids','dhl-l','dhl-w','dhl-h','dhl-ref'].forEach(function(id){ if($(id)) $(id).value=''; });
+      ['dhl-societe','dhl-contact','dhl-tel','dhl-adresse','dhl-cp','dhl-ville','dhl-email','dhl-poids','dhl-l','dhl-w','dhl-h','dhl-ref','dhl-urgence'].forEach(function(id){ if($(id)) $(id).value=''; });
       if($('dhl-pays')) $('dhl-pays').value='France';
       dhlRefManual=false; dhlChoose();
     })
