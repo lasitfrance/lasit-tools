@@ -1646,7 +1646,8 @@
   .dhl-f label i { font-style:normal; color:var(--text3); text-transform:none; letter-spacing:0; font-weight:400; }
   .dhl-f input, .dhl-f select { background:var(--bg3); border:1px solid var(--border2); border-radius:var(--radius); padding:9px 11px; font:14px 'Syne',sans-serif; color:var(--text); outline:none; width:100%; box-sizing:border-box; }
   .dhl-f input:focus, .dhl-f select:focus { border-color:var(--dhl); }
-  .dhl-f input.bad { border-color:var(--red); }
+  .dhl-f input.bad, .dhl-f select.bad { border-color:#F87171; background:#FEF2F2; }
+  .dhl-f input.ok, .dhl-f select.ok { border-color:#4ADE80; background:#F0FDF4; }
   .dhl-dims { display:flex; align-items:center; gap:6px; }
   .dhl-dims input { text-align:center; }
   .dhl-dims span { color:var(--text3); font-family:DM Mono,monospace; }
@@ -6744,7 +6745,11 @@ function dhlUpdate(){
     if (f.tel && !/^\+\d[\d ]{6,}$/.test(f.tel)) { miss.push('Téléphone : format international, ex. +49 711 1234567'); bad['dhl-tel']=1; }
     if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email)) { miss.push('Email client : adresse invalide'); bad['dhl-email']=1; }
   }
-  ['dhl-poids','dhl-l','dhl-w','dhl-h','dhl-ref','dhl-tel','dhl-email'].forEach(function(id){ if($(id)) $(id).classList.toggle('bad', !!bad[id]); });
+  // Couleur de chaque champ : vert si rempli et valide, rouge sinon
+  var champs=['dhl-poids','dhl-l','dhl-w','dhl-h','dhl-ref','dhl-demandeur'];
+  if (dhlType==='CLIENT') champs=champs.concat(['dhl-societe','dhl-contact','dhl-tel','dhl-adresse','dhl-cp','dhl-ville','dhl-pays','dhl-email']);
+  if (demOpt && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(dem)) bad['dhl-demandeur']=1;
+  champs.forEach(function(id){ var el=$(id); if(!el) return; var v=dhlClean(el.tagName==='SELECT' ? (el.selectedIndex>0 ? (el.value||'x') : '') : el.value); var isBad = !v || !!bad[id]; el.classList.toggle('bad', isBad); el.classList.toggle('ok', !isBad); });
   if ($('dhl-ref-n')) $('dhl-ref-n').textContent = ref.length ? ref.length+' / 30' : '';
   var dimStr = dims.join('x');
   var ok = !miss.length;
