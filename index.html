@@ -1667,7 +1667,7 @@
   <main class="cb-main">
     <div class="dhl-hero">
       <div class="ico">📦</div>
-      <div><h1>Expédition</h1><div class="sub">Remplissez le formulaire · copiez la ligne · transmettez-la à Vincent</div></div>
+      <div><h1>Expédition</h1><div class="sub">Remplissez le formulaire · envoyez la demande à Vincent</div></div>
     </div>
     <div class="dhl-card">
       <h3>Destinataire</h3>
@@ -1704,7 +1704,11 @@
       <div id="dhl-miss" class="dhl-miss"></div>
       <div id="dhl-out" style="display:none;">
         <table class="dhl-prev" id="dhl-prev"></table>
-        <div class="dhl-line"><code id="dhl-str"></code><button class="dhl-copy" id="dhl-copy" onclick="dhlCopy()">📋 Copier</button></div>
+        <div class="dhl-line"><code id="dhl-str"></code></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap;">
+          <button class="dhl-copy" id="dhl-copy" onclick="dhlCopy()" style="background:var(--bg3);color:var(--text2);border:1px solid var(--border2);">📋 Copier</button>
+          <button class="dhl-copy" id="dhl-send" onclick="dhlSend()">✉ Envoyer la demande</button>
+        </div>
         <div class="dhl-who" id="dhl-who"></div>
       </div>
     </div>
@@ -2060,6 +2064,19 @@
       <div class="field-row">
         <div><div class="frl" style="font-size:12px;">Commerciaux en copie</div><div class="frh">Ajoute en Cc tous les commerciaux du bloc « Équipe » (adresses saisies à côté de leur nom)</div></div>
         <div class="frr"><label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;"><input type="checkbox" id="cfg-ech-cc-comm" checked onchange="saveConfig()" style="width:16px;height:16px;"> Activé</label></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       EXPÉDITION
+  ══════════════════════════════════════════ -->
+  <div class="section">
+    <div class="section-label">📦 Expédition</div>
+    <div class="card">
+      <div class="field-row" style="padding-top:0;">
+        <div><div class="frl" style="font-size:12px;">Destinataire des demandes d'expédition</div><div class="frh">Reçoit la ligne envoyée par le bouton « Envoyer la demande » (le commercial est mis en copie)</div></div>
+        <div class="frr"><input type="text" class="inline-num" id="cfg-exp-dest" value="vincent.vandomme@lasitlaser.fr" oninput="saveConfig()" style="width:300px;text-align:left;padding-left:10px;"></div>
       </div>
     </div>
   </div>
@@ -2426,6 +2443,7 @@ function loadConfig() {
   if($('cfg-whatsapp-emanuele')) $('cfg-whatsapp-emanuele').value = (cfg.whatsappEmanuele==null ? '+39 320 249 6559' : cfg.whatsappEmanuele);
   zonesRenderInfo();
   if($('cfg-maj-salarie')) $('cfg-maj-salarie').value = (cfg.majSalarie==null ? 12 : cfg.majSalarie);
+  if($('cfg-exp-dest')) $('cfg-exp-dest').value = cfg.expDest || 'vincent.vandomme@lasitlaser.fr';
   if($('cfg-ech-cc-comm')) $('cfg-ech-cc-comm').checked = cfg.echCcCommerciaux!==false;
   if($('cfg-email-cc')) $('cfg-email-cc').value = (cfg.emailCc!=null) ? cfg.emailCc : 'vincent.vandomme@lasitlaser.fr';
   if($('cfg-carnet-debut')) $('cfg-carnet-debut').value = cfg.carnetDebut || '2026-11-02';
@@ -2572,6 +2590,7 @@ function getDefaultConfig() {
     diner: 30,
     objectifAnnuel: 1800000,
     emailEmanuele: 'vincent.vandomme@lasitlaser.fr',
+    expDest: 'vincent.vandomme@lasitlaser.fr',
     whatsappEmanuele: '+39 320 249 6559',
     emailCc: 'vincent.vandomme@lasitlaser.fr',
     carnetDebut: '2026-11-02',
@@ -2609,6 +2628,7 @@ function saveConfig() {
     emailEmanuele: $('cfg-email-emanuele') ? ($('cfg-email-emanuele').value.trim() || 'vincent.vandomme@lasitlaser.fr') : 'vincent.vandomme@lasitlaser.fr',
     whatsappEmanuele: $('cfg-whatsapp-emanuele') ? $('cfg-whatsapp-emanuele').value.trim() : ((getCfg().whatsappEmanuele!=null) ? getCfg().whatsappEmanuele : '+39 320 249 6559'),
     echCcCommerciaux: $('cfg-ech-cc-comm') ? $('cfg-ech-cc-comm').checked : (getCfg().echCcCommerciaux!==false),
+    expDest: $('cfg-exp-dest') ? ($('cfg-exp-dest').value.trim() || 'vincent.vandomme@lasitlaser.fr') : (getCfg().expDest || 'vincent.vandomme@lasitlaser.fr'),
     emailCc: $('cfg-email-cc') ? $('cfg-email-cc').value.trim() : ((getCfg().emailCc!=null) ? getCfg().emailCc : 'vincent.vandomme@lasitlaser.fr'),
     carnetDebut: $('cfg-carnet-debut') ? ($('cfg-carnet-debut').value || '2026-11-02') : '2026-11-02',
     carnetOuvert: $('cfg-carnet-ouvert') ? $('cfg-carnet-ouvert').checked : !!getCfg().carnetOuvert,
@@ -6765,15 +6785,36 @@ function dhlUpdate(){
     rows=[['Destinataire','LASIT Italie'],['Poids',poidsRaw+' kg'],['Dimensions',dimStr+' cm'],['Référence',ref],['Demandeur',demNom+' — '+dem]];
   }
   window._dhlStr = parts.join(' ; ');
+  window._dhlInfo = { rows:rows, dem:dem, demNom:demNom, ref:ref, dest: dhlType==='CLIENT' ? f.societe + ' (' + f.pays + ')' : 'LASIT Italie' };
   $('dhl-prev').innerHTML = rows.map(function(r){ return '<tr><td>'+cbAttr(r[0])+'</td><td>'+cbAttr(r[1])+'</td></tr>'; }).join('');
   $('dhl-str').textContent = window._dhlStr;
   $('dhl-who').innerHTML = '';
 }
 function dhlCopy(){
   var txt=window._dhlStr; if(!txt) return;
-  var done=function(){ echToast('✓ Ligne copiée — collez-la dans votre message à Vincent', 3000); };
+  var done=function(){ echToast('✓ Ligne copiée', 2500); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done).catch(function(){ dhlCopyFallback(txt, done); });
   else dhlCopyFallback(txt, done);
+}
+function dhlSend(){
+  var txt=window._dhlStr, inf=window._dhlInfo; if(!txt||!inf) return;
+  if(typeof emailjs==='undefined'){ echToast('⚠ EmailJS non chargé — rechargez la page'); return; }
+  var to=(getCfg().expDest||'vincent.vandomme@lasitlaser.fr').trim();
+  var btn=$('dhl-send'); btn.disabled=true; btn.textContent='⏳ Envoi…';
+  var subject='Demande d\'expédition — '+inf.dest+' — '+inf.ref;
+  var corps='Nouvelle demande d\'expédition de '+inf.demNom+'.\n\nLigne pour Claude :\n'+txt+'\n\n'+
+            inf.rows.map(function(r){ return r[0]+' : '+r[1]; }).join('\n');
+  var html=mailEsc(corps).split('\n').map(function(l){ return l===mailEsc(txt) ? '<b>'+l+'</b>' : l; }).join('\n');
+  emailjs.send(EMAILJS_SERVICE, EMAILJS_TEMPLATE, { to_email:to, cc_email:inf.dem, subject:subject, message:html })
+    .then(function(){
+      echToast('✓ Demande envoyée à '+to+' (copie : '+inf.dem+')', 4500);
+      // Formulaire remis à zéro (le demandeur est conservé) pour éviter un double envoi
+      ['dhl-societe','dhl-contact','dhl-tel','dhl-adresse','dhl-cp','dhl-ville','dhl-email','dhl-poids','dhl-l','dhl-w','dhl-h','dhl-ref'].forEach(function(id){ if($(id)) $(id).value=''; });
+      if($('dhl-pays')) $('dhl-pays').value='France';
+      dhlUpdate();
+    })
+    .catch(function(err){ var m=(err&&(err.text||err.message))||('statut '+(err&&err.status)); echToast('✕ Échec de l\'envoi : '+m, 5000); console.error('[EmailJS] exp', err); })
+    .finally(function(){ btn.disabled=false; btn.textContent='✉ Envoyer la demande'; });
 }
 function dhlCopyFallback(txt, cb){
   try { var t=document.createElement('textarea'); t.value=txt; t.style.position='fixed'; t.style.opacity='0'; document.body.appendChild(t); t.select(); document.execCommand('copy'); document.body.removeChild(t); cb&&cb(); }
