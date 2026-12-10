@@ -833,7 +833,7 @@
       <div id="result-standard">
         <div class="total-card">
           <div class="total-row"><span class="trl">Machine (<span id="std-lb-remise-label">0% remise</span>)</span><span class="trv" id="std-lb-revente">–</span></div>
-          <div class="total-row" id="std-row-mes" style="display:none;"><span class="trl">Mise en service</span><span class="trv" id="std-lb-mes">–</span></div>
+          <div class="total-row" id="std-row-mes" style="display:none;"><span class="trl" id="std-lb-mes-lbl">Mise en service</span><span class="trv" id="std-lb-mes">–</span></div>
           <div class="total-row" id="std-row-ship" style="display:none;">
             <span class="trl">Livraison</span>
             <span class="trv" id="std-lb-ship" style="display:none;">–</span>
@@ -3149,6 +3149,9 @@ function calcPrix() {
     $('std-row-mes').style.display  = hasMesStd  ? 'flex' : 'none';
     $('std-row-ship').style.display = hasShipStd ? 'flex' : 'none';
     if (hasMesStd)  $('std-lb-mes').textContent  = fmtE(mesPrix);
+    var mesPerte = hasMesStd && mesCout > 0 && margeMes < 0;
+    $('std-lb-mes').style.color = mesPerte ? 'var(--red)' : '';
+    $('std-lb-mes-lbl').innerHTML = 'Mise en service' + (mesPerte ? ' <span style="color:var(--red);font-weight:600;">⚠ sous le coût réel</span>' : '');
     if (!isCustom2 && hasShipStd) $('std-lb-ship').textContent = fmtE(shippingClient);
 
     var totalEl = $('std-lb-total');
