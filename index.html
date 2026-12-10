@@ -6930,9 +6930,14 @@ var SIG_CODE_PAYS = { 'D':'Allemagne','DE':'Allemagne','A':'Autriche','AT':'Autr
 var SIG_INDIC_PAYS = {}; Object.keys(SIG_INDICATIF).forEach(function(k){ SIG_INDIC_PAYS[SIG_INDICATIF[k]]=k; });
 
 function sigNorm(t){ return String(t||'').replace(/\r/g,'').replace(/[  ]/g,' ').replace(/[ \t]+/g,' '); }
-function sigLines(t){ return sigNorm(t).replace(/(^|[\s,])(\d{4,5})\s*[|•·]\s*(?=[A-Za-zÀ-ÿ])/g,'$1$2 ').split(/\n|\s[|•·]\s|\s[lI]\s(?=[A-ZÀ-Þ])/).map(function(l){ return l.replace(/^[\s|•·\-–—>*_]+|[\s|•·\-–—*_]+$/g,'').trim(); }).filter(Boolean); }
+function sigLines(t){ return sigNorm(t).replace(/(^|[\s,])(\d{4,5})\s*[|•·]\s*(?=[A-Za-zÀ-ÿ])/g,'$1$2 ').split(/\n|\s[|•·]\s|\s[lI]\s(?=[A-ZÀ-Þ])/).map(function(l){ return l.replace(/^[\s|•·\-–—>*_]+|[\s|•·\-–—*_]+$/g,'').replace(/^(?:[^\w\s+(]|[a-zà-ÿ]){1,2}\s+(?=[\d+(A-ZÀ-Þ])/,'').trim(); }).filter(Boolean); }
 
 function sigParse(text){
+  text = String(text||'').replace(/([a-zäöü])stra(?:R|8|B|b)e\b/g,'$1straße');
+  // Fil d'emails collé : découper par message et écarter ceux qui viennent de LASIT
+  var blocs = text.split(/\n(?=\s*(?:De|From|Von|Da|Envoyé par)\s?:)|\n(?=\s*-{2,}\s*(?:Original|Message|Forwarded))|\n(?=Le .{5,120}a écrit\s?:)|\n(?=On .{5,120}wrote:)/i);
+  if (blocs.length>1) { var hors = blocs.filter(function(b){ return !/lasit/i.test(b.replace(/^\s*(?:De|From|Von|Da|À|A|To|An|Cc|Cci|Bcc|Envoyé|Sent|Gesendet|Inviato|Objet|Subject|Betreff|Oggetto|Date)\s?:.*$/gim,'')); }); if (hors.length) text = hors.join('\n'); }
+  var entete = text.match(/(?:^|\n)\s*(?:De|From|Von|Da)\s?:\s*"?([A-Za-zÀ-ÿ'’\-. ]{3,40}?)"?\s*[<\[]\s*[^\s@<>]+@/i);
   var res = {}, lines = sigLines(text), all = sigNorm(text);
   var SALUT = /^(cordialement|bien (à|a) (vous|toi)|bien cordialement|sinc[eè]res salutations|salutations|merci|best regards|kind regards|regards|mit freundlichen gr(ü|u)(ß|ss)en|freundliche gr(ü|u)(ß|ss)e|distinti saluti|cordiali saluti|saludos|atentamente|met vriendelijke groet|--+)\b/i;
   var JOB = /\b(responsable|directeur|directrice|director|manager|managing|gérant|gerant|ingénieur|ingenieur|engineer|technicien|technician|acheteur|acheteuse|buyer|achats|purchasing|purchase|einkauf|leiter|leiterin|geschäftsführer|geschaftsfuhrer|assistant|assistante|chef|head|ceo|cto|coo|cfo|président|president|commercial|sales|ventes|service|department|département|qualité|quality|production|logistique|logistics|projet|project|méthodes|methodes|maintenance|r&d|bureau|office|ufficio|responsabile|jefe|compras)\b/i;
@@ -6941,7 +6946,8 @@ function sigParse(text){
   var SKIP = /(https?:\/\/|www\.|@|^[\w.\-]+\.(com|fr|de|it|es|eu|net|org|be|nl|ch|at|pt|pl|io)$|^api\b|^tel|^t[ée]l|^phone|^mobile|^mob|^portable|^fax|^gsm|^cell|^p:|^m:|^t:|^f:|linkedin|confidential|confidentiel|disclaimer|this e-?mail|ce message|avis de confidentialit|siret|siren|tva|vat|ust-?id|rcs|capital)/i;
 
   // Email (hors LASIT)
-  var emails = (all.replace(/([A-Za-z0-9])[.\-_]\s+(?=[A-Za-z0-9._%+\-]*@)/g,function(m){ return m.replace(/\s+/g,''); }).match(/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g)||[]).filter(function(e){ return !/@lasit/i.test(e); });
+  var allM = all.replace(/([A-Za-z0-9])\s?[©®]\s?([A-Za-z0-9\-]+\.[a-z]{2,})/g,'$1@$2').replace(/([A-Za-z0-9._\-])\s+@\s*|@\s+/g,function(m){ return m.replace(/\s+/g,''); }).replace(/(@[A-Za-z0-9.\-]+)\.\s+([a-z]{2,6})\b/g,'$1.$2');
+  var emails = (allM.replace(/([A-Za-z0-9])[.\-_]\s+(?=[A-Za-z0-9._%+\-]*@)/g,function(m){ return m.replace(/\s+/g,''); }).match(/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g)||[]).filter(function(e){ return !/@lasit/i.test(e); });
   if (emails.length) res.email = emails[0].replace(/\.$/,'');
 
   // Code postal + ville (avec préfixe pays éventuel)
@@ -6986,7 +6992,7 @@ function sigParse(text){
     if (intl) { res.tel = intl.tel; if (!res.pays && intl.pays) res.pays = intl.pays; }
   }
   // Société : ligne avec forme juridique, sinon domaine de l'email
-  for (var s=0;s<lines.length;s++){ var L=lines[s]; if (SKIP.test(L) || SALUT.test(L) || s===cpLineIdx) continue; if (LEGAL.test(L) && L.length<70 && !STREET.test(L)) { res.societe = L.replace(/\s*[|–—-]\s*.*$/,'').trim() || L; break; } }
+  for (var s=0;s<lines.length;s++){ var L=lines[s]; if (SKIP.test(L) || SALUT.test(L) || s===cpLineIdx) continue; if (LEGAL.test(L) && L.length<70 && !STREET.test(L)) { res.societe = L.replace(/\s+[–—-]\s+.*$|\s*\|.*$/,'').trim() || L; break; } }
   // Société sans forme juridique : ligne qui reprend les mots du domaine de l'email
   if (!res.societe && res.email) {
     var sans=function(x){ return x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); };
@@ -7004,10 +7010,14 @@ function sigParse(text){
     if (passe===0 && !/[a-zà-ÿ]/.test(C)) continue; // d'abord un nom en casse mixte (« Karl-Joseph RIZZO »), sinon tout en capitales
     var lw2=C.toLowerCase(); if (SIG_PAYS[lw2]) continue; if (res.ville && lw2===res.ville.toLowerCase()) continue;
     res.contact = C; break; }
+  if (!res.contact && entete) res.contact = entete[1].trim();
   if (!res.societe && !res.societeDevine) { // marque en capitales en tête de signature (logo lu par OCR)
     for (var g=0; g<lines.length; g++){ var G=lines[g].trim(); if (G===res.contact) break;
       if (SKIP.test(G) || SALUT.test(G) || JOB.test(G) || /\d|@/.test(G) || g===cpLineIdx) continue;
-      var lettres=G.replace(/[^A-Za-zÀ-ÿ]/g,''); if (lettres.length<2 || G.length>30 || G.split(/\s+/).length>3) continue;
+      G=G.replace(/^[^A-Za-zÀ-ÿ0-9]+|[^A-Za-zÀ-ÿ0-9.)]+$/g,'');
+      var lettres=G.replace(/[^A-Za-zÀ-ÿ]/g,''); if (lettres.length<3 || !/[AEIOUYÀ-Ý]/i.test(lettres) || G.length>30 || G.split(/\s+/).length>3) continue;
+      if (/[^A-Za-zÀ-ÿ0-9'’&.\- ]/.test(G)) continue; // caractères parasites (photo, icône)
+      if (/^(RESEARCH|INNOVATION|DEVELOPMENT|DEVELOPPEMENT|PRODUCT|PRODUCTS|SOLUTIONS?|SERVICES?|THE|AND|ET|GROUP|GROUPE|TECHNOLOGIES?|ENGINEERING|DIVISION)( |$)/.test(G.toUpperCase()) && !/['’]/.test(G)) continue;
       if (lettres===lettres.toUpperCase()) { res.societe=G; break; } } }
   if (!res.societe && res.societeDevine) res.societe = res.societeDevine; delete res.societeDevine;
   return res;
@@ -7029,7 +7039,8 @@ function sigTelIntl(t, pays){
   }
   if (compact[0]==='0') { var p = pays || 'France'; var ind = SIG_INDIC_PAYS[p]; if (!ind) return null;
     var nat = (p==='Italie') ? raw : raw.replace(/^0\s?/,'');
-    return { tel:'+'+ind+' '+nat, pays:null }; }
+    var telN='+'+ind+' '+nat; if (ind==='33') { var d9=nat.replace(/\D/g,''); if (d9.length===9) telN='+33 '+d9[0]+' '+d9.slice(1).replace(/(\d\d)(?=\d)/g,'$1 '); }
+    return { tel:telN, pays:null }; }
   return null;
 }
 
@@ -7077,7 +7088,15 @@ function dhlPrepImage(file){
       var k = img.width < 1600 ? Math.min(3, 1600/img.width) : 1;
       var c=document.createElement('canvas'); c.width=Math.round(img.width*k); c.height=Math.round(img.height*k);
       var g=c.getContext('2d'); g.imageSmoothingQuality='high'; g.drawImage(img,0,0,c.width,c.height);
-      try { var d=g.getImageData(0,0,c.width,c.height), p=d.data; for (var i=0;i<p.length;i+=4){ var y=0.299*p[i]+0.587*p[i+1]+0.114*p[i+2]; p[i]=p[i+1]=p[i+2]=y; } g.putImageData(d,0,0); } catch(e){}
+      try { var d=g.getImageData(0,0,c.width,c.height), p=d.data, hist=new Array(256).fill(0), N=p.length/4, som=0;
+        for (var i=0;i<p.length;i+=4){ var y=Math.round(0.299*p[i]+0.587*p[i+1]+0.114*p[i+2]); p[i]=y; hist[y]++; som+=y; }
+        // Fond = niveau de gris le plus fréquent ; texte = tout ce qui s'en écarte (gère mode sombre, couleurs, gris clair)
+        var bg=0; for (var k2=1;k2<256;k2++) if (hist[k2]>hist[bg]) bg=k2;
+        var dh=new Array(256).fill(0); for (var i=0;i<p.length;i+=4) dh[Math.abs(p[i]-bg)]++;
+        var dmax=255, acc=0; for (dmax=255; dmax>0 && (acc+=dh[dmax]) < N*0.005; dmax--); if (dmax<40) dmax=40;
+        // Fond clair : simple niveau de gris (le plus fiable). Fond sombre : texte = écart au fond, renforcé (liens bleus peu contrastés)
+        for (var i=0;i<p.length;i+=4){ var v = bg>=128 ? p[i] : 255-255*Math.sqrt(Math.min(1, Math.abs(p[i]-bg)/dmax)); p[i]=p[i+1]=p[i+2]=v; }
+        g.putImageData(d,0,0); } catch(e){}
       URL.revokeObjectURL(url); ok(c);
     };
     img.onerror=function(){ URL.revokeObjectURL(url); ok(file); };
@@ -7088,7 +7107,9 @@ function dhlPrepImage(file){
 function dhlSplitColumns(c){
   try {
     var w=c.width, h=c.height, p=c.getContext('2d').getImageData(0,0,w,h).data, dark=new Array(w).fill(0);
-    for (var y=0;y<h;y++) for (var x=0;x<w;x++) if (p[(y*w+x)*4]<150) dark[x]++;
+    var hg=new Array(256).fill(0); for (var i=0;i<p.length;i+=4) hg[p[i]]++; var fond=0; for (var i=1;i<256;i++) if (hg[i]>hg[fond]) fond=i;
+    var seuil=Math.max(40, fond-45); // texte gris clair compris
+    for (var y=0;y<h;y++) for (var x=0;x<w;x++) if (p[(y*w+x)*4]<seuil) dark[x]++;
     var lim=Math.max(1,h*0.01), blank=dark.map(function(d){ return d<=lim; }), sep=blank.slice();
     for (var x=0;x<w;){ if (dark[x]>h*0.35){ var e=x; while (e<w && dark[e]>h*0.35) e++;
         var ok=e-x<=6; for (var i=Math.max(0,x-6);i<x && ok;i++) ok=blank[i]; for (var i=e;i<Math.min(w,e+6) && ok;i++) ok=blank[i];
