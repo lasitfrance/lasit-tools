@@ -7001,12 +7001,21 @@ function sigParse(text){
   }
   if (!res.societe && res.email) { var dom=res.email.split('@')[1].split('.'); var base=dom.length>2 && dom[0]==='mail' ? dom[1] : dom[0]; if (!/^(gmail|yahoo|hotmail|outlook|orange|free|wanadoo|laposte|sfr|live|icloud|gmx|web|t-online)$/i.test(base)) res.societeDevine = base.toUpperCase(); }
   // Contact : première ligne qui ressemble à "Prénom Nom"
+  // Priorité : motif « Prénom NOM » n'importe où dans une ligne (OCR qui fusionne des colonnes, 0 lu à la place de O)
+  for (var q=0; q<lines.length && !res.contact; q++){ if (q===cpLineIdx || SKIP.test(lines[q]) || STREET.test(lines[q])) continue;
+    var re=/(^|[\s|•·,;:&])([A-ZÀ-Þ][a-zà-ÿ]+(?:-[A-ZÀ-Þ][a-zà-ÿ]+)?)\s+((?:MC|MAC|DE |DU |LE |LA |VAN |VON )?[A-ZÀ-Þ][A-ZÀ-Þ0'’\-]+)(?=$|[\s|•·,;:])/g, mm;
+    while ((mm=re.exec(lines[q]))){ var pre=mm[2], nom=mm[3].replace(/0/g,'O');
+      if (nom.replace(/[^A-ZÀ-Þ]/g,'').length<2) continue;
+      if (JOB.test(pre) || JOB.test(nom) || LEGAL.test(nom) || SIG_PAYS[pre.toLowerCase()] || SIG_PAYS[nom.toLowerCase()] || /^(Saint|Sainte|Rue|Avenue|Via|Tel|Tél|Fax|Mob|Mobile|Best|Kind|Bien|Cordialement|Merci|The|Application|Science|Research|Innovation)$/i.test(pre)) continue;
+      if (res.ville && (pre+' '+nom).toLowerCase().indexOf(res.ville.toLowerCase())>=0) continue;
+      res.contact = pre+' '+nom; break; } }
   for (var passe=0; passe<2 && !res.contact; passe++)
   for (var c=0;c<lines.length;c++){ var C=lines[c].replace(/[,.]$/,'');
     if (SALUT.test(C) || SKIP.test(C) || JOB.test(C) || LEGAL.test(C) || STREET.test(C) || /\d/.test(C) || c===cpLineIdx) continue;
     var w=C.split(/\s+/); if (w.length<2 || w.length>4) continue;
     if (!w.every(function(x,ix){ return /^[A-ZÀ-Þ][A-Za-zÀ-ÿ'’\-.]*$/.test(x) || (ix>0 && /^(de|du|des|la|le|van|von|der|den|di|da|del|della|dos|das|y|e)$/.test(x)); })) continue;
     if (!/^[A-ZÀ-Þ]/.test(w[w.length-1])) continue;
+    if (/\b(research|innovation|development|développement|developpement|product|products|métiers?|metiers?|solutions?|group|groupe|technologies?|division|industries)\b/i.test(C)) continue;
     if (passe===0 && !/[a-zà-ÿ]/.test(C)) continue; // d'abord un nom en casse mixte (« Karl-Joseph RIZZO »), sinon tout en capitales
     var lw2=C.toLowerCase(); if (SIG_PAYS[lw2]) continue; if (res.ville && lw2===res.ville.toLowerCase()) continue;
     res.contact = C; break; }
@@ -7136,6 +7145,7 @@ function dhlOcr(file){
   }).then(function(txt){
     if (worker) worker.terminate();
     if (!txt || !txt.trim()) { dhlAutoStatus('Aucun texte lu dans l\'image', 'err'); return; }
+    var zp=$('dhl-paste'); if (zp) { zp.value = txt.replace(/\n{2,}/g,'\n').trim(); zp.rows = 3; } // texte lu visible et corrigeable
     dhlApplySig(txt);
   }).catch(function(e){ if (worker) worker.terminate(); dhlAutoStatus('✕ Lecture impossible : '+(e && e.message || e), 'err'); console.error('[OCR]', e); });
 }
