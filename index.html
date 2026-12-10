@@ -6941,7 +6941,7 @@ function sigParse(text){
   var SKIP = /(https?:\/\/|www\.|@|^[\w.\-]+\.(com|fr|de|it|es|eu|net|org|be|nl|ch|at|pt|pl|io)$|^api\b|^tel|^t[ée]l|^phone|^mobile|^mob|^portable|^fax|^gsm|^cell|^p:|^m:|^t:|^f:|linkedin|confidential|confidentiel|disclaimer|this e-?mail|ce message|avis de confidentialit|siret|siren|tva|vat|ust-?id|rcs|capital)/i;
 
   // Email (hors LASIT)
-  var emails = (all.match(/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g)||[]).filter(function(e){ return !/@lasit/i.test(e); });
+  var emails = (all.replace(/([A-Za-z0-9])[.\-_]\s+(?=[A-Za-z0-9._%+\-]*@)/g,function(m){ return m.replace(/\s+/g,''); }).match(/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g)||[]).filter(function(e){ return !/@lasit/i.test(e); });
   if (emails.length) res.email = emails[0].replace(/\.$/,'');
 
   // Code postal + ville (avec préfixe pays éventuel)
@@ -6995,13 +6995,20 @@ function sigParse(text){
   }
   if (!res.societe && res.email) { var dom=res.email.split('@')[1].split('.'); var base=dom.length>2 && dom[0]==='mail' ? dom[1] : dom[0]; if (!/^(gmail|yahoo|hotmail|outlook|orange|free|wanadoo|laposte|sfr|live|icloud|gmx|web|t-online)$/i.test(base)) res.societeDevine = base.toUpperCase(); }
   // Contact : première ligne qui ressemble à "Prénom Nom"
+  for (var passe=0; passe<2 && !res.contact; passe++)
   for (var c=0;c<lines.length;c++){ var C=lines[c].replace(/[,.]$/,'');
     if (SALUT.test(C) || SKIP.test(C) || JOB.test(C) || LEGAL.test(C) || STREET.test(C) || /\d/.test(C) || c===cpLineIdx) continue;
     var w=C.split(/\s+/); if (w.length<2 || w.length>4) continue;
     if (!w.every(function(x,ix){ return /^[A-ZÀ-Þ][A-Za-zÀ-ÿ'’\-.]*$/.test(x) || (ix>0 && /^(de|du|des|la|le|van|von|der|den|di|da|del|della|dos|das|y|e)$/.test(x)); })) continue;
     if (!/^[A-ZÀ-Þ]/.test(w[w.length-1])) continue;
+    if (passe===0 && !/[a-zà-ÿ]/.test(C)) continue; // d'abord un nom en casse mixte (« Karl-Joseph RIZZO »), sinon tout en capitales
     var lw2=C.toLowerCase(); if (SIG_PAYS[lw2]) continue; if (res.ville && lw2===res.ville.toLowerCase()) continue;
     res.contact = C; break; }
+  if (!res.societe && !res.societeDevine) { // marque en capitales en tête de signature (logo lu par OCR)
+    for (var g=0; g<lines.length; g++){ var G=lines[g].trim(); if (G===res.contact) break;
+      if (SKIP.test(G) || SALUT.test(G) || JOB.test(G) || /\d|@/.test(G) || g===cpLineIdx) continue;
+      var lettres=G.replace(/[^A-Za-zÀ-ÿ]/g,''); if (lettres.length<2 || G.length>30 || G.split(/\s+/).length>3) continue;
+      if (lettres===lettres.toUpperCase()) { res.societe=G; break; } } }
   if (!res.societe && res.societeDevine) res.societe = res.societeDevine; delete res.societeDevine;
   return res;
 }
@@ -7017,6 +7024,7 @@ function sigTelIntl(t, pays){
     if (code && raw.replace(/\s/g,'').indexOf('+'+code)===0 && !new RegExp('^\\+'+code+'\\s').test(raw)) { // forcer un espace après l'indicatif
       var n=0, out='+'; for (var k=1;k<raw.length;k++){ out+=raw[k]; if (/\d/.test(raw[k])) n++; if (n===code.length){ out+=' '+raw.slice(k+1).trim(); break; } } tel=out.replace(/\s+/g,' ');
     }
+    if (code==='33') { var dd=tel.replace(/\D/g,'').slice(2).replace(/^0/,''); if (dd.length===9) tel='+33 '+dd[0]+' '+dd.slice(1).replace(/(\d\d)(?=\d)/g,'$1 '); }
     return { tel: tel, pays: code ? SIG_INDICATIF[code] : null };
   }
   if (compact[0]==='0') { var p = pays || 'France'; var ind = SIG_INDIC_PAYS[p]; if (!ind) return null;
@@ -7076,17 +7084,39 @@ function dhlPrepImage(file){
     img.src=url;
   });
 }
+// Découpe une signature en colonnes (blocs séparés par un large blanc ou un trait vertical fin)
+function dhlSplitColumns(c){
+  try {
+    var w=c.width, h=c.height, p=c.getContext('2d').getImageData(0,0,w,h).data, dark=new Array(w).fill(0);
+    for (var y=0;y<h;y++) for (var x=0;x<w;x++) if (p[(y*w+x)*4]<150) dark[x]++;
+    var lim=Math.max(1,h*0.01), blank=dark.map(function(d){ return d<=lim; }), sep=blank.slice();
+    for (var x=0;x<w;){ if (dark[x]>h*0.35){ var e=x; while (e<w && dark[e]>h*0.35) e++;
+        var ok=e-x<=6; for (var i=Math.max(0,x-6);i<x && ok;i++) ok=blank[i]; for (var i=e;i<Math.min(w,e+6) && ok;i++) ok=blank[i];
+        if (ok) for (var i=x;i<e;i++) sep[i]=true; x=e; } else x++; }
+    var GAP=Math.max(28,Math.round(h*0.06)), segs=[], start=-1, run=0;
+    for (var i=0;i<w;i++){ if (sep[i]) run++; else { if (start<0) start=i; else if (run>=GAP){ segs.push([start,i-run]); start=i; } run=0; } }
+    if (start>=0) segs.push([start,w-1-run]);
+    segs=segs.filter(function(s){ return s[1]-s[0]>=15; });
+    if (segs.length<2) return [c];
+    return segs.map(function(s){ var a=Math.max(0,s[0]-8), b=Math.min(w,s[1]+8), k=document.createElement('canvas'); k.width=b-a; k.height=h; k.getContext('2d').drawImage(c,a,0,b-a,h,0,0,b-a,h); return k; });
+  } catch(e){ return [c]; }
+}
 function dhlOcr(file){
   if (!file) return;
   dhlAutoStatus('⏳ Chargement du module de lecture…');
+  var worker=null, parts=[], n=0, idx=0;
   dhlLoadTesseract().then(function(){ return dhlPrepImage(file); }).then(function(src){
-    dhlAutoStatus('⏳ Lecture de l\'image… 0 %');
-    return Tesseract.recognize(src, 'fra+eng', { logger:function(m){ if (m.status==='recognizing text') dhlAutoStatus('⏳ Lecture de l\'image… '+Math.round((m.progress||0)*100)+' %'); } });
-  }).then(function(res){
-    var txt = res && res.data ? res.data.text : '';
+    parts = (src && src.getContext) ? dhlSplitColumns(src) : [src]; n=parts.length;
+    return Tesseract.createWorker('fra+eng', 1, { logger:function(m){ if (m.status==='recognizing text') dhlAutoStatus('⏳ Lecture de l\'image… '+Math.round(((idx+(m.progress||0))/n)*100)+' %'); } });
+  }).then(function(wk){
+    worker=wk; dhlAutoStatus('⏳ Lecture de l\'image… 0 %');
+    var textes=[];
+    return parts.reduce(function(pr,part,i){ return pr.then(function(){ idx=i; return worker.recognize(part).then(function(r){ textes.push(r && r.data ? r.data.text : ''); }); }); }, Promise.resolve()).then(function(){ return textes.join('\n'); });
+  }).then(function(txt){
+    if (worker) worker.terminate();
     if (!txt || !txt.trim()) { dhlAutoStatus('Aucun texte lu dans l\'image', 'err'); return; }
     dhlApplySig(txt);
-  }).catch(function(e){ dhlAutoStatus('✕ Lecture impossible : '+(e && e.message || e), 'err'); console.error('[OCR]', e); });
+  }).catch(function(e){ if (worker) worker.terminate(); dhlAutoStatus('✕ Lecture impossible : '+(e && e.message || e), 'err'); console.error('[OCR]', e); });
 }
 
 
