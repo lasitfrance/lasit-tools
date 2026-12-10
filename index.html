@@ -6952,10 +6952,12 @@ function sigParse(text){
 
   // Code postal + ville (avec préfixe pays éventuel)
   var cpLineIdx = -1;
-  for (var i=0;i<lines.length;i++){
-    var l = lines[i];
+  var ordre=[], livI=-1; for (var i=0;i<lines.length;i++){ ordre.push(i); if (livI<0 && /livraison|delivery address|deliver to|ship to|shipping address|lieferadresse|lieferanschrift|indirizzo di consegna|consegna|entrega|dirección de envío/i.test(lines[i])) livI=i; }
+  if (livI>0) ordre = ordre.slice(livI).concat(ordre.slice(0,livI));
+  for (var oi=0;oi<ordre.length;oi++){
+    var i=ordre[oi], l = lines[i];
     if (/^(t[ée]l|tel|phone|mob|portable|fax|gsm|cell|[tmf][:.]\s)/i.test(l) || /@|www\.|https?:/i.test(l)) continue;
-    var m = l.match(/(^|[\s,])(?:([A-Z]{1,2})\s?[-–]\s?)?(\d{4}\s?[A-Z]{2}(?=[\s,]|$)|\d{5}|\d{4}|\d{2}-\d{3}|\d{3}\s\d{2})(?=\s+[A-Za-zÀ-ÿ])/);
+    var m = l.match(/(^|[\s,])(?:([A-Z]{1,2})\s?[-–]\s?)?(\d{4}\s?[A-Z]{2}(?=[\s,]|$)|\d{4}-\d{3}|[AC-FHKNPRTV-Y]\d{2}\s?[AC-FHKNPRTV-Y0-9]{4}|\d{5}|\d{4}|\d{2}-\d{3}|\d{3}\s\d{2})(?=\s+[A-Za-zÀ-ÿ])/);
     if (!m) continue;
     var before = l.slice(0, m.index + m[1].length);
     if (/\+\s?\d*$|\d[\s.]$/.test(before.trim().slice(-3)) && /\d/.test(before.trim().slice(-1))) continue;
@@ -6963,16 +6965,20 @@ function sigParse(text){
     var bits = rest.split(/\s*\(|\s*,\s*|\s+[-–]\s+/);
     var ville = (bits[0]||'').trim();
     if (!ville || /^(tel|tél|fax|phone|mobile)/i.test(ville)) continue;
-    res.cp = m[3].replace(/\s+/g, /^\d{4}\s?[A-Z]{2}$/.test(m[3]) ? ' ' : '').replace(/^(\d{4})([A-Z]{2})$/,'$1 $2');
+    res.cp = m[3].replace(/\s+/g, /^(\d{4}\s?[A-Z]{2}|[A-Z]\d{2}\s?\w{4})$/.test(m[3]) ? ' ' : '').replace(/^(\d{4})([A-Z]{2})$/,'$1 $2');
     res.ville = ville; cpLineIdx = i;
     if (m[2] && SIG_CODE_PAYS[m[2].toUpperCase()]) res.pays = SIG_CODE_PAYS[m[2].toUpperCase()];
     bits.slice(1).forEach(function(b){ var bb=b.replace(/\)$/,'').trim().toLowerCase(); if (SIG_PAYS[bb]) res.pays = SIG_PAYS[bb]; });
     var avant = before.replace(/[,\s\-–]+$/,'').trim();
+    if (avant) { var segs=avant.split(/\s+[–—-]\s+|\s*:\s+/).filter(Boolean), pick=null;
+      for (var sg=segs.length-1; sg>=0; sg--) if (STREET.test(segs[sg]) || /^\d/.test(segs[sg]) || /\d/.test(segs[sg]) && !LEGAL.test(segs[sg])) { pick=segs[sg]; break; }
+      if (pick) { var vir=pick.split(/,\s*/), j0=0; for (var vj=0; vj<vir.length; vj++) if (STREET.test(vir[vj]) || /^\d/.test(vir[vj])) { j0=vj; break; } avant = vir.slice(j0).join(', '); } }
     if (avant && (STREET.test(avant) || /\d/.test(avant))) res.adresse = avant;
     else for (var b=i-1; b>=Math.max(0,i-3); b--) { var LB=lines[b]; if (SKIP.test(LB)) continue; if (STREET.test(LB) || /^\d+[\s,]/.test(LB)) { res.adresse = LB; break; } if (b===i-1 && /\d+\s*$/.test(LB) && !/:/.test(LB)) { res.adresse = LB; break; } }
     break;
   }
   // Pays écrit en toutes lettres
+  if (!res.pays && res.cp && /^\d{5}$/.test(res.cp) && (new RegExp(res.ville.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*\\([A-Z]{2}\\)').test(all) || /^(Via|Viale|Piazza|Corso|Strada)\s/i.test(res.adresse||''))) res.pays='Italie';
   if (!res.pays) {
     for (var k=0;k<lines.length;k++){ var lw=lines[k].toLowerCase().replace(/[.,]$/,'').trim(); if (SIG_PAYS[lw]) { res.pays=SIG_PAYS[lw]; break; } }
     if (!res.pays) { var low=all.toLowerCase(); Object.keys(SIG_PAYS).some(function(n){ if (n.length>4 && new RegExp('(^|[\\s,(])'+n.replace(/[-.]/g,'\\$&')+'($|[\\s,).])','i').test(low)) { res.pays=SIG_PAYS[n]; return true; } return false; }); }
@@ -6996,10 +7002,10 @@ function sigParse(text){
   // Société sans forme juridique : ligne qui reprend les mots du domaine de l'email
   if (!res.societe && res.email) {
     var sans=function(x){ return x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); };
-    var toks=res.email.split('@')[1].split('.').slice(0,-1).join('-').split(/[-_]/).filter(function(x){ return x.length>=3 && !/^(mail|www|groupe|group)$/.test(x); });
-    if (toks.length) for (var q=0;q<lines.length;q++){ var Q=lines[q]; if (SKIP.test(Q) || q===cpLineIdx || /@/.test(Q)) continue; var nq=sans(Q).replace(/[^a-z0-9]/g,''); if (Q.length<60 && toks.every(function(x){ return nq.indexOf(sans(x))>=0; })) { res.societe=Q; break; } }
+    var dpp=res.email.split('@')[1].split('.'); var toks=dpp.slice(dpp.length>2 && dpp[dpp.length-2].length>3 ? dpp.length-2 : 0,-1).join('-').replace(/(groupe|group)$/i,'').split(/[-_]/).filter(function(x){ return x.length>=3 && !/^(mail|www|groupe|group)$/.test(x); });
+    if (toks.length) for (var q=0;q<lines.length;q++){ var Q=lines[q]; if (SKIP.test(Q) || q===cpLineIdx || /@/.test(Q)) continue; var nq=sans(Q).replace(/[^a-z0-9]/g,''); if (STREET.test(Q) || /\d/.test(Q)) continue; if (Q.length<60 && toks.every(function(x){ return nq.indexOf(sans(x))>=0; })) { res.societe=Q; break; } }
   }
-  if (!res.societe && res.email) { var dom=res.email.split('@')[1].split('.'); var base=dom.length>2 && dom[0]==='mail' ? dom[1] : dom[0]; if (!/^(gmail|yahoo|hotmail|outlook|orange|free|wanadoo|laposte|sfr|live|icloud|gmx|web|t-online)$/i.test(base)) res.societeDevine = base.toUpperCase(); }
+  if (!res.societe && res.email) { var dom=res.email.split('@')[1].split('.'); var base=dom.length>=2 ? dom[dom.length-2] : dom[0]; if (/^(co|com|ac|gov|org|net)$/.test(base) && dom.length>=3) base=dom[dom.length-3]; base=base.replace(/-?(groupe|group|gruppe|gruppo|grupo)$/i,'') || base; if (!/^(gmail|yahoo|hotmail|outlook|orange|free|wanadoo|laposte|sfr|live|icloud|gmx|web|t-online)$/i.test(base)) res.societeDevine = base.toUpperCase(); }
   // Contact : première ligne qui ressemble à "Prénom Nom"
   // Priorité : motif « Prénom NOM » n'importe où dans une ligne (OCR qui fusionne des colonnes, 0 lu à la place de O)
   for (var q=0; q<lines.length && !res.contact; q++){ if (q===cpLineIdx || SKIP.test(lines[q]) || STREET.test(lines[q])) continue;
@@ -7020,6 +7026,7 @@ function sigParse(text){
     var lw2=C.toLowerCase(); if (SIG_PAYS[lw2]) continue; if (res.ville && lw2===res.ville.toLowerCase()) continue;
     res.contact = C; break; }
   if (!res.contact && entete) res.contact = entete[1].trim();
+  if (res.contact) res.contact = res.contact.replace(/^(M\.|Mr\.?|Mrs\.?|Ms\.?|Mme\.?|Mlle\.?|Dr\.?|Herr|Frau|Sig\.(?:ra)?|Dott\.(?:ssa)?|Ing\.|Sr\.|Sra\.)\s+/i,'');
   if (!res.societe && !res.societeDevine) { // marque en capitales en tête de signature (logo lu par OCR)
     for (var g=0; g<lines.length; g++){ var G=lines[g].trim(); if (G===res.contact) break;
       if (SKIP.test(G) || SALUT.test(G) || JOB.test(G) || /\d|@/.test(G) || g===cpLineIdx) continue;
